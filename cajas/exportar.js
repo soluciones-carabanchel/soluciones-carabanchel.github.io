@@ -44,7 +44,7 @@ export function construirDibujo(cfg, disposicion) {
 }
 
 export function aSVG(d, titulo = '') {
-  const trazo = 0.01; // línea fina (hairline) para que el láser la trate como vector
+  const trazo = 0.1; // línea fina pero visible al abrir el archivo; en el software del láser se ajusta antes de lanzar
   const paths = d.cortes.map((c) => `<path d="${c.map(([x, y], i) => `${i ? 'L' : 'M'}${num(x)} ${num(y)}`).join('')}Z"/>`);
   const linea = (t) => t.map(([x, y], i) => `${i ? 'L' : 'M'}${num(x)} ${num(y)}`).join('');
   const textos = d.textos.map((t) => `<path data-texto="${t.texto}" d="${t.trazos.map(linea).join('')}"/>`);
