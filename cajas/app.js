@@ -83,6 +83,7 @@ function aplicarMaterial() {
   const m = MATERIALES.find((x) => x.id === $('material').value);
   const grosor = form.elements.grosor;
   grosor.readOnly = !!m;
+  grosor.title = m ? `El grosor lo fija el material (${m.nombre}). Para escribirlo, elige «Retal o material propio».` : '';
   if (m) {
     grosor.value = m.grosor;
     form.elements.pestana.value = Math.round(3 * m.grosor); // recomendado: unas 3 veces el grosor
