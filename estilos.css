@@ -134,10 +134,13 @@ h3 { font-size: 24px; }
 .ventana3d .borde-se { right: -6px; cursor: nwse-resize; }
 /* Al pasar por encima, la raya de ese borde se pone de color de acento. */
 .ventana3d .borde::after { content: ""; position: absolute; background: var(--acento); opacity: 0; }
-.ventana3d .borde-o::after { top: 0; bottom: 0; left: 3.5px; width: 1.5px; }
-.ventana3d .borde-e::after { top: 0; bottom: 0; right: 3.5px; width: 1.5px; }
-.ventana3d .borde-s::after { left: 0; right: 0; bottom: 3.5px; height: 1.5px; }
+.ventana3d .borde-o::after { top: 0; bottom: -1.5px; left: 3.5px; width: 1.5px; }
+.ventana3d .borde-e::after { top: 0; bottom: -1.5px; right: 3.5px; width: 1.5px; }
+.ventana3d .borde-s::after { left: -1.5px; right: -1.5px; bottom: 3.5px; height: 1.5px; }
 .ventana3d .borde:hover::after, .ventana3d .borde.activo::after { opacity: 1; }
+/* En las esquinas se iluminan los dos lados que se mueven. */
+.ventana3d:has(.borde-so:hover, .borde-so.activo) :is(.borde-o, .borde-s)::after,
+.ventana3d:has(.borde-se:hover, .borde-se.activo) :is(.borde-e, .borde-s)::after { opacity: 1; }
 .ventana3d.redimensionando { user-select: none; }
 .ventana3d.amplia .borde, .ventana3d.minima .borde { display: none; }
 .botones-ventana { display: flex; gap: 4px; }
