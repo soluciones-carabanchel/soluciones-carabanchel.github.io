@@ -143,6 +143,7 @@ h3 { font-size: 24px; }
 .ventana3d:has(.borde-se:hover, .borde-se.activo) :is(.borde-e, .borde-s)::after { opacity: 1; }
 .ventana3d.redimensionando { user-select: none; }
 .ventana3d.amplia .borde, .ventana3d.minima .borde { display: none; }
+.icono-ventana { width: 0.95em; height: 0.95em; vertical-align: -0.12em; }
 .botones-ventana { display: flex; gap: 4px; }
 .botones-ventana .boton.mini { min-width: 28px; }
 .controles3d input[type=range] { width: 180px; accent-color: var(--tinta); }

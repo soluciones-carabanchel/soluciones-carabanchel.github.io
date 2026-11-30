@@ -358,11 +358,14 @@ function abrir3D() {
   return cargando;
 }
 
+const ICONO_AMPLIAR = '<svg class="icono-ventana" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13L13 3M8.5 3H13V7.5M3 8.5V13H7.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+const ICONO_REDUCIR = '<svg class="icono-ventana" viewBox="0 0 16 16" aria-hidden="true"><path d="M14 2L9.5 6.5M9.5 2.5V6.5H13.5M2 14L6.5 9.5M2.5 9.5H6.5V13.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+
 async function ampliar3D(amplia) {
   if (amplia && $('ventana3d').classList.contains('minima')) ventana.minimizar(false);
   ventana.ampliar(amplia);
   $('ampliar3d').setAttribute('aria-expanded', String(amplia));
-  $('ampliar3d').textContent = amplia ? '⤡ Reducir' : '⤢ Ampliar';
+  $('ampliar3d').innerHTML = amplia ? `${ICONO_REDUCIR} Reducir` : `${ICONO_AMPLIAR} Ampliar`;
   if (amplia) await abrir3D();
   // El visor se redimensiona solo; encuadramos para que la caja llene el nuevo tamaño.
   requestAnimationFrame(() => visor?.encuadrar());
