@@ -208,7 +208,10 @@ function actualizar() {
       dxf: aDXF(dibujo),
     };
   });
-  const sinXml = (svg) => svg.replace(/^<\?xml[^>]*>\s*/, '');
+  // En la vista previa se deja 1 mm de aire alrededor para que la línea del marco,
+  // que va justo en el borde, no quede cortada por la mitad (sobre todo la de abajo).
+  const sinXml = (svg) => svg.replace(/^<\?xml[^>]*>\s*/, '')
+    .replace(/viewBox="0 0 ([\d.]+) ([\d.]+)"/, (_, w, h) => `viewBox="-1 -1 ${+w + 2} ${+h + 2}"`);
   lienzo.innerHTML = n === 1
     ? sinXml(archivos[0].svg)
     : archivos.map((a, i) => `<figure class="plancha">
