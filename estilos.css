@@ -123,6 +123,27 @@ h3 { font-size: 24px; }
 .ventana3d.amplia .asa { cursor: default; }
 .ventana3d.minima .lienzo3d, .ventana3d.minima .controles3d { display: none; }
 .ventana3d.minima .zona-cab { border-bottom: 0; }
+/* Bordes para cambiar el tamaño: franjas invisibles de 8 px centradas en la raya. */
+.ventana3d .borde { position: absolute; z-index: 3; touch-action: none; }
+.ventana3d .borde-o, .ventana3d .borde-e { top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+.ventana3d .borde-o { left: -5px; }
+.ventana3d .borde-e { right: -5px; }
+.ventana3d .borde-s { left: 0; right: 0; bottom: -5px; height: 8px; cursor: ns-resize; }
+.ventana3d .borde-so, .ventana3d .borde-se { bottom: -6px; width: 14px; height: 14px; z-index: 4; }
+.ventana3d .borde-so { left: -6px; cursor: nesw-resize; }
+.ventana3d .borde-se { right: -6px; cursor: nwse-resize; }
+/* Al pasar por encima, la raya de ese borde se pone de color de acento. */
+.ventana3d .borde::after { content: ""; position: absolute; background: var(--acento); opacity: 0; }
+.ventana3d .borde-o::after { top: 0; bottom: -1.5px; left: 3.5px; width: 1.5px; }
+.ventana3d .borde-e::after { top: 0; bottom: -1.5px; right: 3.5px; width: 1.5px; }
+.ventana3d .borde-s::after { left: -1.5px; right: -1.5px; bottom: 3.5px; height: 1.5px; }
+.ventana3d .borde:hover::after, .ventana3d .borde.activo::after { opacity: 1; }
+/* En las esquinas se iluminan los dos lados que se mueven. */
+.ventana3d:has(.borde-so:hover, .borde-so.activo) :is(.borde-o, .borde-s)::after,
+.ventana3d:has(.borde-se:hover, .borde-se.activo) :is(.borde-e, .borde-s)::after { opacity: 1; }
+.ventana3d.redimensionando { user-select: none; }
+.ventana3d.amplia .borde, .ventana3d.minima .borde { display: none; }
+.icono-ventana { width: 0.95em; height: 0.95em; vertical-align: -0.12em; }
 .botones-ventana { display: flex; gap: 4px; }
 .botones-ventana .boton.mini { min-width: 28px; }
 .controles3d input[type=range] { width: 180px; accent-color: var(--tinta); }
@@ -144,6 +165,7 @@ h3 { font-size: 24px; }
   /* En móvil la ventanita no flota: sin mover, ampliar ni minimizar, y con los controles siempre a la vista. */
   .ventana3d, .ventana3d.amplia, .ventana3d.minima { position: static; width: auto; }
   .ventana3d .asa { cursor: default; }
+  .ventana3d .borde { display: none; }
   .botones-ventana { display: none; }
   .ventana3d .lienzo3d, .ventana3d.amplia .lienzo3d, .ventana3d.minima .lienzo3d { display: block; height: 260px; flex: none; }
   .ventana3d .controles3d, .ventana3d.minima .controles3d { display: flex; }
