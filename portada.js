@@ -1,39 +1,33 @@
-// Portada: en la ficha de cajas, una caja montada en gris que gira sola.
-// No es interactiva. Usa el visor 3D común y la geometría real del generador.
-// El dibujo SVG que ya hay en la ficha está oculto y solo se muestra si no hay
-// WebGL o falla la carga (clase .sin3d), para que no asome antes de la caja 3D.
+// Portada: en las fichas, una pieza en gris que gira sola. No es interactiva.
+// - Cajas: una caja montada con la geometría real del generador.
+// - Revisa STL: el jarrón de ejemplo con un agujero, marcado como lo marca la app.
+// Usa el visor 3D común. El dibujo SVG de cada ficha está oculto y solo se
+// muestra si no hay WebGL o falla la carga (clase .sin3d).
 
-const contenedor = document.getElementById('caja3d');
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-const MEDIDAS = { ancho: 150, fondo: 100, alto: 80, grosor: 3, pestana: 10, kerf: 0, tapa: false };
 const GRIS = '#b9b9b4';
-const VUELTA = 16;   // segundos por vuelta
-const CERCA = 1;     // distancia de la cámara respecto al encuadre del visor
+const VUELTA = 16; // segundos por vuelta
 
-async function arrancar() {
+/** Pone un visor en `contenedor`, deja que `montar(visor)` muestre algo y lo hace girar. */
+async function animar(contenedor, montar) {
   const { crearVisor, hayWebGL } = await import('./comun/visor3d.js');
   if (!hayWebGL()) { contenedor.classList.add('sin3d'); return; }
-  const { ensamblarCaja } = await import('./cajas/geometria.js');
-
   const marco = document.createElement('div');
   marco.className = 'lienzo-portada';
   marco.setAttribute('aria-hidden', 'true');
-  contenedor.replaceChildren(marco);
+  const extra = [...contenedor.querySelectorAll('.etiqueta')];
+  contenedor.replaceChildren(marco, ...extra);
   const visor = crearVisor(marco, { suelo: false, fondo: '#ffffff' });
+  const centro = await montar(visor);
   const { camara } = visor;
-
-  visor.mostrar(ensamblarCaja(MEDIDAS).map((p) => ({ ...p, color: GRIS })), { encuadrar: true });
-  const centro = { x: MEDIDAS.ancho / 2, y: MEDIDAS.fondo / 2, z: MEDIDAS.alto / 2 };
-  const dx = (camara.position.x - centro.x) * CERCA;
-  const dy = (camara.position.y - centro.y) * CERCA;
+  const dx = camara.position.x - centro.x;
+  const dy = camara.position.y - centro.y;
   const radio = Math.hypot(dx, dy);
-  const altura = centro.z + (camara.position.z - centro.z) * CERCA;
+  const altura = camara.position.z;
   let angulo = Math.atan2(dy, dx);
   const colocar = () => camara.position.set(centro.x + radio * Math.cos(angulo), centro.y + radio * Math.sin(angulo), altura);
   colocar();
   if (quieto) return;
-
   let antes = performance.now();
   function paso(ahora) {
     angulo += (Math.min(0.1, (ahora - antes) / 1000) * 2 * Math.PI) / VUELTA;
@@ -44,9 +38,45 @@ async function arrancar() {
   requestAnimationFrame(paso);
 }
 
-if (contenedor) {
-  arrancar().catch((e) => {
+async function caja(visor) {
+  const MEDIDAS = { ancho: 150, fondo: 100, alto: 80, grosor: 3, pestana: 10, kerf: 0, tapa: false };
+  const { ensamblarCaja } = await import('./cajas/geometria.js');
+  visor.mostrar(ensamblarCaja(MEDIDAS).map((p) => ({ ...p, color: GRIS })), { encuadrar: true });
+  return { x: MEDIDAS.ancho / 2, y: MEDIDAS.fondo / 2, z: MEDIDAS.alto / 2 };
+}
+
+async function jarronAbierto(visor) {
+  const { leerSTL, analizar } = await import('./revisa-stl/analisis.js');
+  const res = await fetch('revisa-stl/ejemplos/jarron.stl');
+  if (!res.ok) throw new Error('No se encuentra el jarrón de ejemplo');
+  const tris = leerSTL(await res.arrayBuffer());
+  // Le quitamos un trozo del costado para que tenga un agujero bien visible.
+  const quedan = [];
+  for (let t = 0; t < tris.length; t += 9) {
+    let x = 0, y = 0, z = 0;
+    for (let k = 0; k < 3; k++) { x += tris[t + k * 3]; y += tris[t + k * 3 + 1]; z += tris[t + k * 3 + 2]; }
+    const ang = Math.atan2(y, x);
+    if (!(z / 3 > 50 && z / 3 < 90 && ang > -0.35 && ang < 0.35)) quedan.push(...tris.subarray(t, t + 9));
+  }
+  const r = analizar(Float32Array.from(quedan));
+  visor.mostrarMalla({
+    posiciones: r.posiciones,
+    categorias: r.juntoAbierta,
+    paleta: [GRIS, '#0057ff'],
+    lineas: r.lineasAbiertas,
+    colorLineas: '#0057ff',
+    lineasEncima: false,
+    colorInterior: '#3c3c39',
+  }, { encuadrar: true });
+  const { min, max } = r.caja;
+  return { x: (min[0] + max[0]) / 2, y: (min[1] + max[1]) / 2, z: (min[2] + max[2]) / 2 };
+}
+
+for (const [id, montar] of [['caja3d', caja], ['stl3d', jarronAbierto]]) {
+  const contenedor = document.getElementById(id);
+  if (!contenedor) continue;
+  animar(contenedor, montar).catch((e) => {
     contenedor.classList.add('sin3d');
-    console.error('No se ha podido cargar la caja 3D de la portada', e);
+    console.error('No se ha podido cargar la pieza 3D de la portada', e);
   });
 }
