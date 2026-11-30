@@ -1,8 +1,8 @@
 // Ventanita flotante dentro de un visor (p. ej. la vista 3D de la disposición D3).
 // - Se mueve arrastrando su cabecera (.asa), sin salirse del visor.
 // - Se puede minimizar (solo queda la cabecera) y ampliar (ocupa el visor).
-// - Cambia de tamaño con el tirador de la esquina inferior izquierda (doble clic:
-//   tamaño y sitio por defecto). El tamaño se recuerda en este navegador.
+// - Cambia de tamaño arrastrando sus bordes izquierdo, derecho o inferior (doble
+//   clic en un borde: tamaño y sitio por defecto). El tamaño se recuerda en este navegador.
 // En móvil la ventanita no flota (ver estilos.css) y no se arrastra ni cambia de tamaño.
 //
 //   const v = prepararVentana(elemento, { alMinimizar(minima) {}, cuerpo, clave });
@@ -70,45 +70,60 @@ export function prepararVentana(ventana, { alMinimizar, cuerpo = ventana.querySe
     asa.addEventListener('pointercancel', soltar);
   });
 
-  // Tirador de tamaño en la esquina inferior izquierda (la ventanita suele estar a la derecha).
-  const tirador = document.createElement('span');
-  tirador.className = 'tirador';
-  tirador.title = 'Arrastra para cambiar el tamaño · doble clic: tamaño inicial';
-  ventana.append(tirador);
-  tirador.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !flota() || ventana.classList.contains('amplia') || ventana.classList.contains('minima')) return;
-    e.preventDefault();
-    const inicio = {
-      x: e.clientX, y: e.clientY, left: ventana.offsetLeft, top: ventana.offsetTop,
-      ancho: ventana.offsetWidth, alto: cuerpo?.offsetHeight ?? 0,
-    };
-    ventana.classList.add('redimensionando');
-    tirador.setPointerCapture(e.pointerId);
-    const mover = (ev) => {
-      // El borde izquierdo sigue al puntero; el derecho se queda donde estaba.
-      const t = limitarTam({ ancho: inicio.ancho - (ev.clientX - inicio.x), alto: inicio.alto + (ev.clientY - inicio.y) });
-      const left = Math.max(0, inicio.left + inicio.ancho - t.ancho);
-      tam = { ancho: inicio.left + inicio.ancho - left, alto: t.alto };
-      sitio = { left, top: inicio.top };
+  // Bordes que se arrastran para cambiar el tamaño: izquierdo, derecho, inferior y
+  // sus dos esquinas. Son franjas invisibles sobre el borde; al pasar por encima
+  // cambia el cursor y el borde se pone del color de acento.
+  for (const lado of ['o', 'e', 's', 'so', 'se']) {
+    const borde = document.createElement('span');
+    borde.className = `borde borde-${lado}`;
+    borde.title = 'Arrastra para cambiar el tamaño · doble clic: tamaño inicial';
+    ventana.append(borde);
+    borde.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !flota() || ventana.classList.contains('amplia') || ventana.classList.contains('minima')) return;
+      e.preventDefault();
+      const inicio = {
+        x: e.clientX, y: e.clientY, left: ventana.offsetLeft, top: ventana.offsetTop,
+        ancho: ventana.offsetWidth, alto: cuerpo?.offsetHeight ?? 0,
+      };
+      ventana.classList.add('redimensionando');
+      borde.classList.add('activo');
+      borde.setPointerCapture(e.pointerId);
+      const mover = (ev) => {
+        const dx = ev.clientX - inicio.x;
+        const dy = lado.includes('s') ? ev.clientY - inicio.y : 0;
+        let left = inicio.left;
+        let ancho = inicio.ancho;
+        if (lado.includes('o')) {
+          // El borde izquierdo sigue al puntero; el derecho se queda donde estaba.
+          ancho = limitarTam({ ancho: inicio.ancho - dx, alto: 0 }).ancho;
+          left = Math.max(0, inicio.left + inicio.ancho - ancho);
+          ancho = inicio.left + inicio.ancho - left;
+        } else if (lado.includes('e')) {
+          ancho = Math.min(limitarTam({ ancho: inicio.ancho + dx, alto: 0 }).ancho, contenedor.clientWidth - inicio.left);
+        }
+        tam = { ancho, alto: limitarTam({ ancho, alto: inicio.alto + dy }).alto };
+        sitio = { left, top: inicio.top };
+        aplicar();
+      };
+      const soltar = () => {
+        ventana.classList.remove('redimensionando');
+        borde.classList.remove('activo');
+        borde.removeEventListener('pointermove', mover);
+        borde.removeEventListener('pointerup', soltar);
+        borde.removeEventListener('pointercancel', soltar);
+        try { localStorage.setItem(guardado, JSON.stringify(tam)); } catch { /* sin almacenamiento: no pasa nada */ }
+      };
+      borde.addEventListener('pointermove', mover);
+      borde.addEventListener('pointerup', soltar);
+      borde.addEventListener('pointercancel', soltar);
+    });
+    borde.addEventListener('dblclick', () => {
+      tam = null;
+      sitio = null;
+      try { localStorage.removeItem(guardado); } catch { /* nada */ }
       aplicar();
-    };
-    const soltar = () => {
-      ventana.classList.remove('redimensionando');
-      tirador.removeEventListener('pointermove', mover);
-      tirador.removeEventListener('pointerup', soltar);
-      tirador.removeEventListener('pointercancel', soltar);
-      try { localStorage.setItem(guardado, JSON.stringify(tam)); } catch { /* sin almacenamiento: no pasa nada */ }
-    };
-    tirador.addEventListener('pointermove', mover);
-    tirador.addEventListener('pointerup', soltar);
-    tirador.addEventListener('pointercancel', soltar);
-  });
-  tirador.addEventListener('dblclick', () => {
-    tam = null;
-    sitio = null;
-    try { localStorage.removeItem(guardado); } catch { /* nada */ }
-    aplicar();
-  });
+    });
+  }
   aplicar();
 
   // Si cambia el tamaño del visor, que la ventanita siga dentro.
