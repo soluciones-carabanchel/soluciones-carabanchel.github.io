@@ -67,3 +67,7 @@ Para actualizar: descarga la nueva versión (`npm pack three@X.Y.Z`), sustituye 
 ## Fuente de trazo único (`fuente-trazo.js`)
 
 Convierte un texto en polilíneas para grabarlo con el láser en una sola pasada, sin contorno (fuente Hershey Sans de un trazo, con tildes y eñe). `textoATrazos(texto, x, y, altura)` devuelve las líneas en mm con el texto centrado en `(x, y)`; `anchoTexto(texto, altura)` dice cuánto ocupa. La usa el generador de cajas para grabar el nombre de cada pieza en el SVG y en el DXF.
+
+## Máquinas y materiales (`materiales.js`)
+
+Máquinas (`MAQUINAS`: plancha habitual y `cama`, lo más grande que aceptan; la Widlaser admite hasta 1300 × 900) y materiales en plancha que vende el FabLab con sus formatos y precios (`MATERIALES`, lista de venta 26/27). `formatosPara(material, maquina)` devuelve los formatos que entran en la cama (girados si hace falta) y `materialesLaser()` los que se cortan en láser (hasta 10 mm, sin contrachapado de abedul) y entran en alguna máquina. Se cobra siempre la plancha entera. Al cambiar de curso, actualiza los precios y `CURSO_PRECIOS`.

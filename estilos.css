@@ -121,7 +121,6 @@ h3 { font-size: 24px; }
 .ventana3d .asa { cursor: grab; touch-action: none; user-select: none; }
 .ventana3d.arrastrando .asa { cursor: grabbing; }
 .ventana3d.amplia .asa { cursor: default; }
-.ventana3d.minima { width: 240px; }
 .ventana3d.minima .lienzo3d, .ventana3d.minima .controles3d { display: none; }
 .ventana3d.minima .zona-cab { border-bottom: 0; }
 .botones-ventana { display: flex; gap: 4px; }

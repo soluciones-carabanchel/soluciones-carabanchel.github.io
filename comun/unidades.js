@@ -26,6 +26,7 @@ export function prepararUnidades(raiz = document) {
         // Mantener pulsado repite, cada vez más rápido, como las flechas del navegador.
         let espera = 0;
         const paso = () => {
+          if (input.readOnly || input.disabled) return;
           signo > 0 ? input.stepUp() : input.stepDown();
           input.dispatchEvent(new Event('input', { bubbles: true }));
         };
