@@ -67,7 +67,7 @@
 
           <fieldset>
             <legend>Material</legend>
-            <label>Material <select name="material" id="material" aria-label="Material"></select>
+            <label><select name="material" id="material" aria-label="Material"></select>
               <small id="notaMaterial"></small>
             </label>
             <div class="campos dos separado">
@@ -76,9 +76,6 @@
             </div>
             <datalist id="grosores"><option value="2"><option value="3"><option value="4"><option value="5"><option value="6"></datalist>
             <small class="nota-campo" id="notaPestana"></small>
-            <label class="separado">Kerf (grosor del corte) <span class="unidad"><input type="number" name="kerf" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span>
-              <small>Se compensa para que las piezas salgan a medida y las pestañas ajusten. Si quedan flojas, súbelo; si no entran, bájalo.</small>
-            </label>
           </fieldset>
 
           <fieldset>
@@ -103,6 +100,9 @@
               <label>Ancho plancha <span class="unidad"><input type="number" name="planchaAncho" value="600" min="50" step="1" inputmode="decimal"></span></label>
               <label>Alto plancha <span class="unidad"><input type="number" name="planchaAlto" value="400" min="50" step="1" inputmode="decimal"></span></label>
             </div>
+            <label class="separado">Kerf (grosor del corte) <span class="unidad"><input type="number" name="kerf" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span>
+              <small>Se compensa para que las piezas salgan a medida y las pestañas ajusten. Si quedan flojas, súbelo; si no entran, bájalo.</small>
+            </label>
           </fieldset>
         </form>
         <div class="resumen" id="resumen"></div>
