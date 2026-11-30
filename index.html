@@ -17,6 +17,8 @@
     .ficha { border-right: var(--raya); border-bottom: var(--raya); display: flex; flex-direction: column; text-decoration: none; color: inherit; background: var(--papel); }
     .ficha .num { font: 600 12px var(--mono); text-transform: uppercase; padding: 8px 14px; border-bottom: var(--raya); display: flex; justify-content: space-between; }
     .ficha svg { width: 100%; height: 140px; padding: 12px; }
+    .dibujo { height: 200px; border-bottom: var(--raya); display: flex; align-items: center; }
+    .dibujo svg { height: 100%; }
     .caja3d { height: 200px; border-bottom: var(--raya); background: #fff; }
     .caja3d svg { height: 100%; visibility: hidden; } /* el dibujo solo se ve si no hay 3D */
     .caja3d.sin3d svg { visibility: visible; }
@@ -60,6 +62,20 @@
         </svg></div>
         <h3>Cajas con pestañas</h3>
         <p>Das las medidas exteriores de la caja y el grosor del material, y descargas el despiece en SVG o DXF para corte láser, con la caja montada en 3D para comprobarla.</p>
+      </a>
+      <a class="ficha" href="revisa-stl/">
+        <div class="num"><span>02 · Impresión 3D</span><span>STL</span></div>
+        <div class="dibujo"><svg viewBox="0 0 200 120" aria-hidden="true">
+          <g stroke="#000" stroke-width="2" stroke-linejoin="round">
+            <path d="M100 108 h-26 l-4 -6 l2 -30 l10 -34 l-4 -14 h44 l-4 14 l10 34 l2 30 l-4 6 z" fill="#ffffff"/>
+            <path d="M78 24 h44 l-4 14 h-36 z" fill="#ff2e93"/>
+            <path d="M72 72 h56 M82 38 l-10 34 M118 38 l10 34" fill="none" stroke-width="1"/>
+            <circle cx="146" cy="40" r="15" fill="#3dff6e"/>
+            <path d="M139 40 l5 6 l10 -12" fill="none" stroke-width="2.5"/>
+          </g>
+        </svg></div>
+        <h3>Revisa STL</h3>
+        <p>Sube tu STL y te dice si se puede imprimir en las impresoras del FabLab: malla cerrada, peso, dónde cabe, paredes finas, soportes y modo vaso, con una horquilla de material y tiempo.</p>
       </a>
       <div class="ficha proxima">
         <h3>Próximamente</h3>

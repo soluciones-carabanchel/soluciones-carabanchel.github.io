@@ -53,6 +53,10 @@ Prueba: [`prueba-visor3d.html`](https://soluciones-carabanchel.github.io/comun/p
 
 Unidades en milímetros y Z hacia arriba.
 
+### Mallas (STL)
+
+`visor.mostrarMalla({ posiciones, categorias, paleta, lineas })` muestra una malla de triángulos en lugar de piezas: `posiciones` lleva 9 números por triángulo, `categorias` (opcional) un índice de `paleta` por triángulo para pintar zonas, y `lineas` (opcional) segmentos que se dibujan encima. La usa Revisa STL.
+
 ## three.js copiado (`vendor/three/`)
 
 Versión **r187 (0.187.0)**, licencia MIT (`vendor/three/LICENSE`). Son los archivos oficiales del paquete `three` de npm, sin tocar:
