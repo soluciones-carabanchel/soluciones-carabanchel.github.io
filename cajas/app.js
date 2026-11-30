@@ -69,7 +69,8 @@ function rellenarFormatos(cfg) {
 
 function rellenarMateriales() {
   const grupos = {};
-  for (const m of materialesLaser()) (grupos[m.tipo] ??= []).push(m);
+  // Las cajas con pestañas piden material rígido: los cartones se quedan fuera.
+  for (const m of materialesLaser().filter((x) => x.tipo !== 'Cartón')) (grupos[m.tipo] ??= []).push(m);
   $('material').innerHTML = '<option value="propio">Retal o material propio (sin coste)</option>' +
     Object.entries(grupos).map(([tipo, ms]) => `<optgroup label="${tipo}">` +
       ms.map((m) => `<option value="${m.id}">${m.nombre}</option>`).join('') + '</optgroup>').join('');
