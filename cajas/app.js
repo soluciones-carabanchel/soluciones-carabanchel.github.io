@@ -123,6 +123,7 @@ function actualizar() {
     tabla.innerHTML = '';
     boton.disabled = true;
     $('descargarDXF').disabled = true;
+    $('compartir').disabled = true;
     return;
   }
 
@@ -220,6 +221,7 @@ function actualizar() {
       </figure>`).join('');
   boton.disabled = !n;
   $('descargarDXF').disabled = !n;
+  $('compartir').disabled = !n;
 
   const pest = (L) => {
     const r = reparto(L, cfg.pestana, cfg.pestanaExacta);
@@ -255,6 +257,43 @@ function descargarTodo(formato, tipo) {
 
 $('descargar').addEventListener('click', () => descargarTodo('svg', 'image/svg+xml'));
 $('descargarDXF').addEventListener('click', () => descargarTodo('dxf', 'application/dxf'));
+
+// Enviar: abre el menú de compartir del sistema (correo, WhatsApp…) con los archivos
+// adjuntos. Algunos sistemas no aceptan DXF al compartir: entonces va solo el SVG.
+// Si el navegador no sabe compartir archivos, se descargan y se abre un correo nuevo
+// para adjuntarlos a mano.
+function archivosParaEnviar(formatos) {
+  return archivos.flatMap((a) => formatos.map((f) => new File([a[f]], `${a.nombre}.${f}`,
+    { type: f === 'svg' ? 'image/svg+xml' : 'application/dxf' })));
+}
+
+async function enviar() {
+  if (!archivos.length) return;
+  const titulo = archivos[0].nombre.replace(/_plancha\d+de\d+$/, '');
+  const texto = `Archivos para corte láser de ${titulo} (${archivos.length} ${archivos.length === 1 ? 'plancha' : 'planchas'}), hechos con Soluciones Carabanchel.`;
+  for (const formatos of [['svg', 'dxf'], ['svg']]) {
+    const files = archivosParaEnviar(formatos);
+    if (navigator.canShare?.({ files })) {
+      try {
+        await navigator.share({ files, title: titulo, text: texto });
+        return;
+      } catch (e) {
+        if (e.name === 'AbortError') return; // la persona cerró el menú
+        console.error(e); // p. ej. la página no tiene permiso para compartir: se sigue con el plan B
+        break;
+      }
+    }
+  }
+  // Sin compartir archivos: se descargan y se abre un correo con el asunto y el texto puestos.
+  descargarTodo('svg', 'image/svg+xml');
+  setTimeout(() => descargarTodo('dxf', 'application/dxf'), archivos.length * 400);
+  const cuerpo = `${texto}\n\nAdjunta los archivos que se acaban de descargar (están en la carpeta Descargas):\n` +
+    archivos.flatMap((a) => [`- ${a.nombre}.svg`, `- ${a.nombre}.dxf`]).join('\n');
+  setTimeout(() => {
+    location.href = `mailto:?subject=${encodeURIComponent(titulo)}&body=${encodeURIComponent(cuerpo)}`;
+  }, archivos.length * 800 + 200);
+}
+$('compartir').addEventListener('click', enviar);
 
 // Vista 3D en la ventanita: three.js solo se descarga si alguien la abre.
 let cargando = null;
