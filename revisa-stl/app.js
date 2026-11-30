@@ -134,6 +134,7 @@ function pintar() {
       `<tr><td colspan="2"><small>${e.nota} Orientativo: lo exacto lo da el laminador.</small></td></tr></tbody>`
     : '<tbody><tr><td><small>Sin estimación: la malla no está cerrada y su volumen no es fiable.</small></td></tr></tbody>';
   $('datos').hidden = false;
+  $('inicio').hidden = true;
 
   // Leyenda: solo lo que aparece en la pieza
   const hay = new Set(rev.categorias);
