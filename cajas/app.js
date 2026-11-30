@@ -22,12 +22,15 @@ function leer() {
     pestanaExacta: f.get('modoPestana') === 'exacta',
     separacion: Math.max(0, v('separacion') || 0),
     tapa: f.get('tapa') === 'si',
-    etiquetas: f.get('etiquetas') === 'on',
+    etiquetas: f.get('etiquetas') === 'on', rotulos,
     maquina, plancha,
   };
 }
 
 let archivos = []; // un {nombre, svg, dxf} por plancha
+// Textos cambiados en el plano: { [nombre de pieza]: { texto, tam } }. Sin entrada: el nombre, tamaño automático.
+const rotulos = {};
+let dibujos = []; // el dibujo de cada plancha, para saber dónde está cada pieza en el plano
 let ultimaCfg = null;
 let visor = null; // se crea la primera vez que se abre la vista 3D
 
@@ -209,6 +212,14 @@ function actualizar() {
     }
     mensajes.push(['ok', texto]);
   }
+  dibujos = planchas.map((pl) => construirDibujo(cfg, pl));
+  const grandes = dibujos.flatMap((d) => d.textos.filter((t) => {
+    const p = d.piezas.find((q) => q.nombre === t.pieza);
+    return t.ancho > p.w - 2 * cfg.grosor || t.tam > p.h - 2 * cfg.grosor;
+  }).map((t) => `«${t.pieza}»`));
+  if (grandes.length) {
+    mensajes.push(['aviso', `El texto de ${grandes.join(', ')} se sale de la pieza o llega a las pestañas: hazlo más pequeño o más corto.`]);
+  }
   $('mensajes').innerHTML = mensajes.map(([c, m]) => `<li class="${c}">${m}</li>`).join('');
 
   const t = cfg.grosor;
@@ -224,7 +235,7 @@ function actualizar() {
   const base = `caja_${cfg.ancho}x${cfg.fondo}x${cfg.alto}_e${cfg.grosor}${cfg.tapa ? '' : '_abierta'}`.replace(/,/g, '.');
   const n = planchas.length;
   archivos = planchas.map((pl, i) => {
-    const dibujo = construirDibujo(cfg, pl);
+    const dibujo = dibujos[i];
     const sufijo = n > 1 ? `_plancha${i + 1}de${n}` : '';
     return {
       nombre: base + sufijo,
@@ -242,6 +253,7 @@ function actualizar() {
         <figcaption>Plancha ${i + 1} de ${n} · ${planchas[i].colocadas.map((c) => c.pieza.nombre).join(', ')}</figcaption>
         ${sinXml(a.svg)}
       </figure>`).join('');
+  marcarPiezas(cfg.etiquetas);
   boton.disabled = !n;
   $('descargarDXF').disabled = !n;
   $('compartir').disabled = !n;
@@ -391,6 +403,105 @@ document.addEventListener('keydown', (e) => {
 });
 
 prepararUnidades(form);
+
+// ── Textos editables sobre el plano ───────────────────────────────────────────
+// Con «Grabar texto» marcado, cada pieza del plano se puede pulsar: encima sale
+// una cajita para escribir su texto y elegir el tamaño (vacío = automático).
+const editor = $('editorTexto');
+const plano = $('lienzo');
+let editando = null; // nombre de la pieza cuyo texto se está editando
+
+function marcarPiezas(activo) {
+  plano.classList.toggle('editable', activo);
+  plano.querySelectorAll('svg').forEach((svg, i) => {
+    const d = dibujos[i];
+    if (!d || !activo) return;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'zonas-texto');
+    for (const p of d.piezas) {
+      const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      Object.entries({ x: p.x, y: p.y, width: p.w, height: p.h }).forEach(([k, v]) => r.setAttribute(k, v));
+      r.dataset.pieza = p.nombre;
+      if (p.nombre === editando) r.classList.add('activa');
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+      t.textContent = `${p.nombre}: pulsa para cambiar el texto`;
+      r.append(t);
+      g.append(r);
+    }
+    svg.append(g);
+  });
+  if (editando) colocarEditor();
+}
+
+function textoDe(nombre) {
+  for (const d of dibujos) {
+    const t = d.textos.find((x) => x.pieza === nombre);
+    if (t) return t;
+  }
+  return null;
+}
+
+function colocarEditor() {
+  const zona = plano.querySelector(`.zonas-texto rect[data-pieza="${CSS.escape(editando)}"]`);
+  if (!zona) { cerrarEditor(); return; }
+  const caja = zona.getBoundingClientRect();
+  const visor = editor.offsetParent.getBoundingClientRect();
+  const ancho = editor.offsetWidth;
+  const left = Math.max(16, Math.min(visor.width - ancho - 16, caja.left - visor.left + caja.width / 2 - ancho / 2));
+  // Debajo de la pieza si hay sitio; si no, encima.
+  let top = caja.bottom - visor.top + 6;
+  if (top + editor.offsetHeight > visor.height) top = Math.max(0, caja.top - visor.top - editor.offsetHeight - 6);
+  Object.assign(editor.style, { left: `${left}px`, top: `${top}px` });
+}
+
+function abrirEditor(nombre) {
+  editando = nombre;
+  const r = rotulos[nombre] ?? {};
+  const t = textoDe(nombre);
+  $('nombreEditor').textContent = nombre;
+  $('textoPieza').value = r.texto ?? nombre;
+  $('tamTexto').value = r.tam > 0 ? r.tam : '';
+  $('tamTexto').placeholder = t ? fmt(t.auto) : 'auto';
+  editor.hidden = false;
+  plano.querySelectorAll('.zonas-texto rect').forEach((z) => z.classList.toggle('activa', z.dataset.pieza === nombre));
+  colocarEditor();
+  $('textoPieza').focus();
+  $('textoPieza').select();
+}
+
+function cerrarEditor() {
+  editando = null;
+  editor.hidden = true;
+  plano.querySelectorAll('.zonas-texto rect.activa').forEach((z) => z.classList.remove('activa'));
+}
+
+function guardarRotulo() {
+  if (!editando) return;
+  const texto = $('textoPieza').value;
+  const tam = parseFloat($('tamTexto').value.replace(',', '.'));
+  rotulos[editando] = { texto, tam: tam > 0 ? tam : null };
+  if (texto === editando && !(tam > 0)) delete rotulos[editando];
+  actualizar();
+  const t = textoDe(editando);
+  $('tamTexto').placeholder = t ? fmt(t.auto) : 'auto';
+}
+
+plano.addEventListener('click', (e) => {
+  const zona = e.target.closest?.('.zonas-texto rect');
+  if (zona) abrirEditor(zona.dataset.pieza);
+  else cerrarEditor();
+});
+$('textoPieza').addEventListener('input', guardarRotulo);
+$('tamTexto').addEventListener('input', guardarRotulo);
+$('tamAuto').addEventListener('click', () => { $('tamTexto').value = ''; guardarRotulo(); });
+$('nombreOriginal').addEventListener('click', () => { $('textoPieza').value = editando; guardarRotulo(); });
+$('cerrarEditor').addEventListener('click', cerrarEditor);
+editor.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); cerrarEditor(); } });
+document.addEventListener('pointerdown', (e) => {
+  if (editando && !editor.contains(e.target) && !plano.contains(e.target)) cerrarEditor();
+});
+window.addEventListener('resize', () => { if (editando) colocarEditor(); });
+prepararUnidades(editor);
 // Botón junto al nombre del campo: alterna pestaña aproximada / exacta.
 $('botonPestana').addEventListener('click', () => {
   const modo = form.elements.modoPestana;

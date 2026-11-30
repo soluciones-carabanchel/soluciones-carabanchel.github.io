@@ -40,6 +40,25 @@
     .lienzo .grabado path { stroke-width: 0.8px; }
     .lienzo .marco rect { stroke-width: 1px; }
     .detalles { padding-top: 24px; }
+    /* Textos editables en el plano */
+    .lienzo .zonas-texto rect { fill: transparent; stroke: none; }
+    .lienzo.editable .zonas-texto rect { cursor: text; }
+    .lienzo.editable .zonas-texto rect:hover, .lienzo .zonas-texto rect.activa { fill: rgba(255, 46, 147, .08); stroke: var(--acento); stroke-width: 1.5px; stroke-dasharray: 4 3; }
+    .editor-texto { position: absolute; z-index: 4; width: 300px; max-width: calc(100% - 8px); background: var(--papel); border: var(--raya); padding: 0 10px 10px; font-size: 13px; }
+    .editor-texto .editor-cab { display: flex; justify-content: space-between; align-items: center; margin: 0 -10px 8px; padding: 4px 6px 4px 10px; border-bottom: var(--raya); font: 600 12px var(--mono); text-transform: uppercase; }
+    .editor-texto .cerrar { border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
+    .editor-texto .cerrar:hover { color: var(--acento); }
+    .editor-campo { display: block; font-weight: 600; margin-bottom: 8px; }
+    .editor-campo input[type=text] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: 16px var(--texto); padding: 6px 8px; border: var(--raya); border-radius: 0; }
+    .editor-campo input[type=text]:focus { outline: 2px solid var(--acento); outline-offset: -1px; }
+    .editor-fila { display: flex; align-items: flex-end; gap: 6px; margin-bottom: 6px; }
+    .editor-fila .editor-campo { flex: 1; margin: 0; }
+    .editor-fila .unidad { margin-top: 4px; border: var(--raya); padding: 5px 8px; background: var(--papel); }
+    .editor-fila .unidad:focus-within { outline: 2px solid var(--acento); outline-offset: -1px; }
+    .editor-fila .unidad input { field-sizing: content; width: auto; min-width: 3ch; font: 600 16px var(--texto); border: 0; padding: 0; background: transparent; outline: 0; appearance: textfield; -moz-appearance: textfield; }
+    .editor-fila .unidad input::placeholder { color: var(--suave); font-weight: 400; }
+    .editor-fila .opcion-envio { padding: 8px 10px; }
+    .editor-texto small { color: var(--suave); }
   </style>
 </head>
 <body>
@@ -84,7 +103,8 @@
               <label><input type="radio" name="tapa" value="no" checked> Abierta</label>
               <label><input type="radio" name="tapa" value="si"> Cerrada (con tapa)</label>
             </div>
-            <label class="check separado"><input type="checkbox" name="etiquetas" checked> Grabar el nombre de cada pieza</label>
+            <label class="check separado"><input type="checkbox" name="etiquetas" checked> Grabar un texto en cada pieza</label>
+            <small class="nota-campo">Por defecto, el nombre de la pieza. Pulsa una pieza en el plano para escribir otro texto o cambiar su tamaño.</small>
           </fieldset>
 
           <fieldset>
@@ -113,6 +133,16 @@
         <div class="visor">
           <ul class="mensajes" id="mensajes"></ul>
           <div class="lienzo" id="lienzo"></div>
+          <div class="editor-texto" id="editorTexto" role="dialog" aria-label="Texto grabado en la pieza" hidden>
+            <div class="editor-cab"><span>Texto · <b id="nombreEditor"></b></span><button type="button" class="cerrar" id="cerrarEditor" aria-label="Cerrar">×</button></div>
+            <label class="editor-campo">Texto <input type="text" id="textoPieza" maxlength="60" spellcheck="false" autocomplete="off"></label>
+            <div class="editor-fila">
+              <label class="editor-campo">Tamaño <span class="unidad"><input type="number" id="tamTexto" min="1" max="200" step="0.5" inputmode="decimal"></span></label>
+              <button type="button" class="opcion-envio" id="tamAuto" title="Tamaño automático, según la pieza">Auto</button>
+              <button type="button" class="opcion-envio" id="nombreOriginal" title="Volver a poner el nombre de la pieza">Nombre</button>
+            </div>
+            <small>Vacía el texto para no grabar nada en esta pieza.</small>
+          </div>
 
           <div class="ventana3d" id="ventana3d">
             <div class="zona-cab asa" title="Arrastra para mover"><span>3 · Montada en 3D</span>

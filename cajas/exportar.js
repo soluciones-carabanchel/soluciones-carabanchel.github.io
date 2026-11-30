@@ -14,10 +14,13 @@ export const CAPAS = {
 import { textoATrazos, anchoTexto } from '../comun/fuente-trazo.js';
 
 const num = (n) => Number(n.toFixed(3));
+const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /**
  * Pasa las piezas colocadas a un dibujo neutro (y hacia abajo, origen arriba a la izquierda).
- * Devuelve { ancho, alto, marco: {ancho, alto}, cortes: [[x,y]...][], textos: [{x,y,tam,texto,trazos}] }
+ * Devuelve { ancho, alto, marco: {ancho, alto}, cortes: [[x,y]...][], textos: [{x,y,tam,auto,pieza,texto,ancho,trazos}],
+ *   piezas: [{nombre,x,y,w,h}] }
+ * cfg.rotulos: { [nombre de pieza]: { texto, tam } } para cambiar el texto o su tamaño (tam vacío: automático).
  * Los textos van en fuente de trazo único: `trazos` son polilíneas abiertas que el
  * láser graba en una sola pasada.
  */
@@ -26,28 +29,36 @@ export function construirDibujo(cfg, disposicion) {
   const alto = Math.max(cfg.plancha.alto, disposicion.alto);
   const cortes = [];
   const textos = [];
+  const piezas = []; // rectángulo de cada pieza en la plancha (para editar su texto en el plano)
   for (const { pieza: p, x, y, girada } of disposicion.colocadas) {
     const tr = girada
       ? ([px, py]) => [x + py, y + px]
       : ([px, py]) => [x + px, y + (p.h - py)];
     cortes.push(p.contorno.map(tr));
+    const w = girada ? p.h : p.w;
+    const h = girada ? p.w : p.h;
+    piezas.push({ nombre: p.nombre, x, y, w, h });
     if (cfg.etiquetas) {
-      const w = girada ? p.h : p.w;
-      const h = girada ? p.w : p.h;
-      const tam = Math.max(3, Math.min(8, h / 7, (w * 0.8) / anchoTexto(p.nombre, 1)));
+      // Texto de la pieza: el que se haya escrito en el plano o, si no, su nombre.
+      // Tamaño: el elegido o, en automático, el mayor que cabe holgado (3 a 8 mm).
+      const r = cfg.rotulos?.[p.nombre] ?? {};
+      const texto = r.texto ?? p.nombre;
+      if (!texto.trim()) continue;
+      const auto = Math.max(3, Math.min(8, h / 7, (w * 0.8) / anchoTexto(texto, 1)));
+      const tam = r.tam > 0 ? r.tam : auto;
       const cx = x + w / 2;
       const cy = y + h / 2;
-      textos.push({ x: cx, y: cy, tam, texto: p.nombre, trazos: textoATrazos(p.nombre, cx, cy, tam) });
+      textos.push({ x: cx, y: cy, tam, auto, pieza: p.nombre, texto, ancho: anchoTexto(texto, tam), trazos: textoATrazos(texto, cx, cy, tam) });
     }
   }
-  return { ancho, alto, marco: { ancho: cfg.plancha.ancho, alto: cfg.plancha.alto }, cortes, textos };
+  return { ancho, alto, marco: { ancho: cfg.plancha.ancho, alto: cfg.plancha.alto }, cortes, textos, piezas };
 }
 
 export function aSVG(d, titulo = '') {
   const trazo = 0.1; // línea fina pero visible al abrir el archivo; en el software del láser se ajusta antes de lanzar
   const paths = d.cortes.map((c) => `<path d="${c.map(([x, y], i) => `${i ? 'L' : 'M'}${num(x)} ${num(y)}`).join('')}Z"/>`);
   const linea = (t) => t.map(([x, y], i) => `${i ? 'L' : 'M'}${num(x)} ${num(y)}`).join('');
-  const textos = d.textos.map((t) => `<path data-texto="${t.texto}" d="${t.trazos.map(linea).join('')}"/>`);
+  const textos = d.textos.map((t) => `<path data-texto="${esc(t.texto)}" d="${t.trazos.map(linea).join('')}"/>`);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${num(d.ancho)}mm" height="${num(d.alto)}mm" viewBox="0 0 ${num(d.ancho)} ${num(d.alto)}">
   <title>${titulo}</title>
