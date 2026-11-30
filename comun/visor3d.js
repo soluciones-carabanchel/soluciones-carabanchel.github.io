@@ -165,8 +165,11 @@ export function crearVisor(contenedor, opciones = {}) {
    *   paleta: colores de cada categoría (por defecto, todo del color del material)
    *   lineas: Float32Array opcional, 6 números por segmento, dibujados encima
    *   colorLineas: color de esas líneas
+   *   lineasEncima: true (por defecto) para verlas también a través de la pieza
+   *   colorInterior: si se da, las caras vistas por detrás (por un agujero) salen de este color
    */
-  function mostrarMalla({ posiciones, categorias, paleta = [COLOR_MATERIAL], lineas, colorLineas = '#0057ff' },
+  function mostrarMalla({ posiciones, categorias, paleta = [COLOR_MATERIAL], lineas, colorLineas = '#0057ff',
+    lineasEncima = true, colorInterior = null },
     { encuadrar: recolocar = true } = {}) {
     limpiar();
     const geom = new THREE.BufferGeometry();
@@ -181,18 +184,23 @@ export function crearVisor(contenedor, opciones = {}) {
     geom.setAttribute('color', new THREE.BufferAttribute(colores, 3));
     geom.computeVertexNormals(); // sin índices: cada triángulo, plano
     const mat = new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide,
+      vertexColors: true, roughness: 0.8, metalness: 0, side: colorInterior ? THREE.FrontSide : THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     });
     const malla = new THREE.Mesh(geom, mat);
     malla.userData.materialPropio = true;
     const obj = new THREE.Group();
     obj.add(malla);
+    if (colorInterior) {
+      const dentro = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ color: colorInterior, side: THREE.BackSide }));
+      dentro.userData.materialPropio = true;
+      obj.add(dentro);
+    }
     if (lineas?.length) {
       const lg = new THREE.BufferGeometry();
       lg.setAttribute('position', new THREE.BufferAttribute(lineas, 3));
-      const l = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: colorLineas, depthTest: false }));
-      l.renderOrder = 1;
+      const l = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: colorLineas, depthTest: !lineasEncima }));
+      if (lineasEncima) l.renderOrder = 1;
       l.userData.materialPropio = true;
       obj.add(l);
     }
