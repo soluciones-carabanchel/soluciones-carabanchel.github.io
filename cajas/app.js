@@ -213,10 +213,7 @@ function actualizar() {
     mensajes.push(['ok', texto]);
   }
   dibujos = planchas.map((pl) => construirDibujo(cfg, pl));
-  const grandes = dibujos.flatMap((d) => d.textos.filter((t) => {
-    const p = d.piezas.find((q) => q.nombre === t.pieza);
-    return t.ancho > p.w - 2 * cfg.grosor || t.tam > p.h - 2 * cfg.grosor;
-  }).map((t) => `«${t.pieza}»`));
+  const grandes = dibujos.flatMap((d) => d.textos.filter((t) => !t.cabe).map((t) => `«${t.pieza}»`));
   if (grandes.length) {
     mensajes.push(['aviso', `El texto de ${grandes.join(', ')} se sale de la pieza o llega a las pestañas: hazlo más pequeño o más corto.`]);
   }
@@ -462,6 +459,7 @@ function abrirEditor(nombre) {
   $('textoPieza').value = r.texto ?? nombre;
   $('tamTexto').value = r.tam > 0 ? r.tam : '';
   $('tamTexto').placeholder = t ? fmt(t.auto) : 'auto';
+  pintarColocacion(r.pos ?? 'mc', r.giro ?? 0);
   editor.hidden = false;
   plano.querySelectorAll('.zonas-texto rect').forEach((z) => z.classList.toggle('activa', z.dataset.pieza === nombre));
   colocarEditor();
@@ -475,12 +473,21 @@ function cerrarEditor() {
   plano.querySelectorAll('.zonas-texto rect.activa').forEach((z) => z.classList.remove('activa'));
 }
 
+function pintarColocacion(pos, giro) {
+  editor.querySelectorAll('.rejilla-pos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pos === pos)));
+  $('giroTexto').dataset.giro = giro;
+  $('giroTexto').querySelector('span').textContent = `${giro}°`;
+  $('giroTexto').querySelector('svg').style.transform = `rotate(${giro}deg)`;
+}
+
 function guardarRotulo() {
   if (!editando) return;
   const texto = $('textoPieza').value;
   const tam = parseFloat($('tamTexto').value.replace(',', '.'));
-  rotulos[editando] = { texto, tam: tam > 0 ? tam : null };
-  if (texto === editando && !(tam > 0)) delete rotulos[editando];
+  const pos = editor.querySelector('.rejilla-pos [aria-pressed=true]')?.dataset.pos ?? 'mc';
+  const giro = Number($('giroTexto').dataset.giro) || 0;
+  rotulos[editando] = { texto, tam: tam > 0 ? tam : null, pos, giro };
+  if (texto === editando && !(tam > 0) && pos === 'mc' && !giro) delete rotulos[editando];
   actualizar();
   const t = textoDe(editando);
   $('tamTexto').placeholder = t ? fmt(t.auto) : 'auto';
@@ -496,6 +503,15 @@ $('tamTexto').addEventListener('input', guardarRotulo);
 $('tamAuto').addEventListener('click', () => { $('tamTexto').value = ''; guardarRotulo(); });
 $('nombreOriginal').addEventListener('click', () => { $('textoPieza').value = editando; guardarRotulo(); });
 $('cerrarEditor').addEventListener('click', cerrarEditor);
+editor.querySelectorAll('.rejilla-pos button').forEach((b) => b.addEventListener('click', () => {
+  pintarColocacion(b.dataset.pos, Number($('giroTexto').dataset.giro) || 0);
+  guardarRotulo();
+}));
+$('giroTexto').addEventListener('click', () => {
+  const pos = editor.querySelector('.rejilla-pos [aria-pressed=true]')?.dataset.pos ?? 'mc';
+  pintarColocacion(pos, ((Number($('giroTexto').dataset.giro) || 0) + 90) % 360);
+  guardarRotulo();
+});
 editor.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); cerrarEditor(); } });
 document.addEventListener('pointerdown', (e) => {
   if (editando && !editor.contains(e.target) && !plano.contains(e.target)) cerrarEditor();

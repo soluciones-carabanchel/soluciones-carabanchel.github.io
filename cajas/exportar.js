@@ -16,11 +16,49 @@ import { textoATrazos, anchoTexto } from '../comun/fuente-trazo.js';
 const num = (n) => Number(n.toFixed(3));
 const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+// Posiciones del texto en la pieza: fila (a arriba, m medio, b abajo) y columna
+// (i izquierda, c centro, d derecha). Giro en grados, en sentido horario.
+export const POSICIONES = ['ai', 'ac', 'ad', 'mi', 'mc', 'md', 'bi', 'bc', 'bd'];
+
+/**
+ * Texto de una pieza en su propio sistema (mm, y hacia abajo, origen arriba a la
+ * izquierda de la pieza montada). Devuelve null si la pieza va sin texto.
+ * cfg.rotulos[nombre] = { texto, tam, pos, giro }: lo que falte toma el valor por
+ * defecto (el nombre, tamaño automático, centro, 0°).
+ */
+export function rotulo(cfg, p) {
+  const r = cfg.rotulos?.[p.nombre] ?? {};
+  const texto = r.texto ?? p.nombre;
+  if (!texto.trim()) return null;
+  const giro = ((r.giro ?? 0) % 360 + 360) % 360;
+  const pos = POSICIONES.includes(r.pos) ? r.pos : 'mc';
+  const tumbado = giro % 180 !== 0;
+  // Medidas de la pieza vistas en la dirección del texto.
+  const W = tumbado ? p.h : p.w;
+  const H = tumbado ? p.w : p.h;
+  const auto = Math.max(3, Math.min(8, H / 7, (W * 0.8) / anchoTexto(texto, 1)));
+  const tam = r.tam > 0 ? r.tam : auto;
+  const largo = anchoTexto(texto, tam);
+  const caja = tumbado ? { w: tam, h: largo } : { w: largo, h: tam }; // en la pieza
+  const m = cfg.grosor + 2; // margen: fuera de la zona de pestañas
+  const cx = pos[1] === 'i' ? m + caja.w / 2 : pos[1] === 'd' ? p.w - m - caja.w / 2 : p.w / 2;
+  const cy = pos[0] === 'a' ? m + caja.h / 2 : pos[0] === 'b' ? p.h - m - caja.h / 2 : p.h / 2;
+  const girar = {
+    0: ([a, b]) => [a, b], 90: ([a, b]) => [-b, a], 180: ([a, b]) => [-a, -b], 270: ([a, b]) => [b, -a],
+  }[giro] ?? (([a, b]) => [a, b]);
+  const trazos = textoATrazos(texto, 0, 0, tam).map((tr) => tr.map((q) => {
+    const [a, b] = girar(q);
+    return [cx + a, cy + b];
+  }));
+  const cabe = caja.w <= p.w - 2 * m + 1e-6 && caja.h <= p.h - 2 * m + 1e-6;
+  return { texto, tam, auto, pos, giro, cx, cy, cabe, trazos };
+}
+
 /**
  * Pasa las piezas colocadas a un dibujo neutro (y hacia abajo, origen arriba a la izquierda).
- * Devuelve { ancho, alto, marco: {ancho, alto}, cortes: [[x,y]...][], textos: [{x,y,tam,auto,pieza,texto,ancho,trazos}],
+ * Devuelve { ancho, alto, marco: {ancho, alto}, cortes: [[x,y]...][], textos: [{x,y,tam,auto,pos,giro,cabe,pieza,texto,trazos}],
  *   piezas: [{nombre,x,y,w,h}] }
- * cfg.rotulos: { [nombre de pieza]: { texto, tam } } para cambiar el texto o su tamaño (tam vacío: automático).
+ * cfg.rotulos: ver rotulo().
  * Los textos van en fuente de trazo único: `trazos` son polilíneas abiertas que el
  * láser graba en una sola pasada.
  */
@@ -39,16 +77,14 @@ export function construirDibujo(cfg, disposicion) {
     const h = girada ? p.w : p.h;
     piezas.push({ nombre: p.nombre, x, y, w, h });
     if (cfg.etiquetas) {
-      // Texto de la pieza: el que se haya escrito en el plano o, si no, su nombre.
-      // Tamaño: el elegido o, en automático, el mayor que cabe holgado (3 a 8 mm).
-      const r = cfg.rotulos?.[p.nombre] ?? {};
-      const texto = r.texto ?? p.nombre;
-      if (!texto.trim()) continue;
-      const auto = Math.max(3, Math.min(8, h / 7, (w * 0.8) / anchoTexto(texto, 1)));
-      const tam = r.tam > 0 ? r.tam : auto;
-      const cx = x + w / 2;
-      const cy = y + h / 2;
-      textos.push({ x: cx, y: cy, tam, auto, pieza: p.nombre, texto, ancho: anchoTexto(texto, tam), trazos: textoATrazos(texto, cx, cy, tam) });
+      const t = rotulo(cfg, p);
+      if (t) {
+        // El texto se coloca en el sistema de la pieza (x a la derecha, y hacia abajo,
+        // con la pieza derecha como queda montada) y luego se lleva a la plancha.
+        const aPlancha = girada ? ([u, v]) => [x + p.h - v, y + u] : ([u, v]) => [x + u, y + v];
+        const c = aPlancha([t.cx, t.cy]);
+        textos.push({ ...t, x: c[0], y: c[1], pieza: p.nombre, trazos: t.trazos.map((tr) => tr.map(aPlancha)) });
+      }
     }
   }
   return { ancho, alto, marco: { ancho: cfg.plancha.ancho, alto: cfg.plancha.alto }, cortes, textos, piezas };
