@@ -19,7 +19,13 @@
   </script>
   <style>
     /* Solo lo propio de cajas: grosor de línea de cada capa en la vista previa */
-    .panel input[readonly] { color: var(--suave); }
+    /* Campo fijo (el grosor cuando viene del material): rayado gris, sin flechas ni resaltado */
+    .campos > label:has(input[readonly]) { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0,0,0,.13) 6px 7.5px); cursor: not-allowed; }
+    .campos > label:has(input[readonly]):focus-within { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0,0,0,.13) 6px 7.5px); }
+    .campos > label:has(input[readonly]) input { color: var(--suave) !important; cursor: not-allowed; }
+    .campos > label:has(input[readonly]) .flechas { visibility: hidden; }
+    .campos > label:has(input[readonly]) #nombreGrosor::after { content: ' · fijo'; font-weight: 600; }
+    .icono-sobre { width: 0.95em; height: 0.72em; vertical-align: -0.02em; }
     .nota-campo { display: block; margin-top: 4px; font-size: 12px; color: var(--suave); }
     .cab-campo { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .modo-pestana { font: 600 12px/1 var(--mono); width: 20px; height: 18px; padding: 0; border: 1.5px solid var(--tinta); background: transparent; color: var(--tinta); cursor: pointer; }
@@ -59,7 +65,7 @@
               <small id="notaMaterial"></small>
             </label>
             <div class="campos dos separado">
-              <label>Grosor <span class="unidad"><input type="number" name="grosor" value="3" min="0.5" step="0.1" inputmode="decimal" list="grosores"></span></label>
+              <label><span id="nombreGrosor">Grosor</span> <span class="unidad"><input type="number" name="grosor" value="3" min="0.5" step="0.1" inputmode="decimal" list="grosores"></span></label>
               <label for="pestana"><span class="cab-campo"><span id="nombrePestana">Pestaña aprox.</span><button type="button" class="modo-pestana" id="botonPestana" aria-pressed="false" title="Cambiar a pestaña exacta" aria-label="Cambiar a pestaña exacta">⇄</button></span> <span class="unidad"><input type="number" name="pestana" id="pestana" value="10" min="2" step="0.5" inputmode="decimal"></span><input type="hidden" name="modoPestana" value="orientativa"></label>
             </div>
             <datalist id="grosores"><option value="2"><option value="3"><option value="4"><option value="5"><option value="6"></datalist>
@@ -81,8 +87,8 @@
           <fieldset>
             <legend>Máquina</legend>
             <select name="maquina" aria-label="Máquina láser">
-              <option value="trotec" selected>Trotec Speedy 100 · 600 × 300 mm</option>
-              <option value="widlaser">Widlaser 900 · hasta 1300 × 900 mm</option>
+              <option value="trotec" selected>Trotec Speedy 100 · 600 × 300 mm · grosor hasta 5 mm</option>
+              <option value="widlaser">Widlaser 900 · hasta 1300 × 900 mm · grosor hasta 10 mm</option>
               <option value="otra">Otra medida: retal o material propio…</option>
             </select>
             <label class="separado" id="campoFormato">Plancha que se compra <select name="formato" id="formato" aria-label="Plancha que se compra"></select></label>
@@ -122,6 +128,7 @@
         <div class="barra-descargas">
           <button class="boton secundario" id="descargar" type="button">↓ SVG</button>
           <button class="boton secundario" id="descargarDXF" type="button">↓ DXF</button>
+          <button class="boton secundario" id="compartir" type="button" title="Enviar los archivos por correo u otra aplicación"><svg class="icono-sobre" viewBox="0 0 24 18" aria-hidden="true"><rect x="1" y="1" width="22" height="16" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M1 1l11 9 11-9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg> Enviar</button>
           <div class="leyenda" id="leyenda">
             <span><i class="capa-corte-ext"></i>Corte exterior</span>
             <span><i class="capa-grabado"></i>Grabado</span>

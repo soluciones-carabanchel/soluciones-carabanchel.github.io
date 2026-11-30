@@ -83,6 +83,7 @@ function aplicarMaterial() {
   const m = MATERIALES.find((x) => x.id === $('material').value);
   const grosor = form.elements.grosor;
   grosor.readOnly = !!m;
+  grosor.title = m ? `El grosor lo fija el material (${m.nombre}). Para escribirlo, elige «Retal o material propio».` : '';
   if (m) {
     grosor.value = m.grosor;
     form.elements.pestana.value = Math.round(3 * m.grosor); // recomendado: unas 3 veces el grosor
@@ -95,7 +96,28 @@ function notaMaterial(cfg) {
       : 'El grosor es el del material. Se cobra la plancha entera, aunque sobre material.';
 }
 
+/**
+ * Cada máquina corta hasta un grosor (la Trotec, 5 mm): las que no sirven para el
+ * grosor elegido se desactivan y, si estaba elegida una de ellas, se cambia a otra.
+ * Devuelve el aviso que hay que mostrar, si se cambió de máquina.
+ */
+function limitarMaquinas() {
+  const sel = form.elements.maquina;
+  const grosor = parseFloat(String(form.elements.grosor.value).replace(',', '.'));
+  for (const op of sel.options) {
+    const q = MAQUINAS[op.value];
+    op.disabled = !!q && grosor > q.grosorMax;
+    if (q) op.title = op.disabled ? `Corta hasta ${q.grosorMax} mm de grosor` : '';
+  }
+  if (!sel.selectedOptions[0]?.disabled) return null;
+  const antes = MAQUINAS[sel.value];
+  const otra = [...sel.options].find((op) => !op.disabled);
+  sel.value = otra.value;
+  return `La ${antes.nombre} corta hasta ${antes.grosorMax} mm de grosor: se ha cambiado a ${MAQUINAS[otra.value]?.nombre ?? 'otra medida'}.`;
+}
+
 function actualizar() {
+  const cambioMaquina = limitarMaquinas();
   const cfg = leer();
   $('nombrePestana').textContent = cfg.pestanaExacta ? 'Pestaña exacta' : 'Pestaña aprox.';
   $('botonPestana').setAttribute('aria-pressed', String(cfg.pestanaExacta));
@@ -123,6 +145,7 @@ function actualizar() {
     tabla.innerHTML = '';
     boton.disabled = true;
     $('descargarDXF').disabled = true;
+    $('compartir').disabled = true;
     return;
   }
 
@@ -135,11 +158,12 @@ function actualizar() {
   let compra = null; // { formato, n, coste } si el material se compra en el FabLab
   let disposicion;
   avisos.forEach((m) => mensajes.push(['aviso', m]));
+  if (cambioMaquina) mensajes.push(['aviso', cambioMaquina]);
   if (cfg.material && cfg.maquina !== 'otra') {
     const maquina = MAQUINAS[cfg.maquina];
     const opciones = opcionesDeCompra(piezas, cfg, maquina);
     if (!opciones.length) {
-      const otra = Object.entries(MAQUINAS).find(([k, q]) => k !== cfg.maquina && formatosPara(cfg.material, q).length);
+      const otra = Object.entries(MAQUINAS).find(([k, q]) => k !== cfg.maquina && cfg.grosor <= q.grosorMax && formatosPara(cfg.material, q).length);
       mensajes.push(['error', `El ${cfg.material.nombre} no se vende en ninguna plancha que entre en la ${maquina.nombre}.` +
         (otra ? ` Prueba con la ${otra[1].nombre}.` : '')]);
     } else {
@@ -177,7 +201,7 @@ function actualizar() {
       ` a ${euros(compra.formato.precio)}${compra.n > 1 ? ` = ${euros(compra.coste)}` : ''}. Se cobra la plancha entera.`;
     // ¿Saldría más barato en la otra máquina?
     for (const [k, q] of Object.entries(MAQUINAS)) {
-      if (k === cfg.maquina) continue;
+      if (k === cfg.maquina || cfg.grosor > q.grosorMax) continue;
       const otra = masBarata(opcionesDeCompra(piezas, cfg, q));
       if (otra && otra.coste < compra.coste - 1e-9) {
         texto += ` En la ${q.nombre} saldría por ${euros(otra.coste)} (${otra.n === 1 ? 'una plancha' : `${otra.n} planchas`} de ${otra.formato.ancho} × ${otra.formato.alto} mm).`;
@@ -220,6 +244,7 @@ function actualizar() {
       </figure>`).join('');
   boton.disabled = !n;
   $('descargarDXF').disabled = !n;
+  $('compartir').disabled = !n;
 
   const pest = (L) => {
     const r = reparto(L, cfg.pestana, cfg.pestanaExacta);
@@ -255,6 +280,43 @@ function descargarTodo(formato, tipo) {
 
 $('descargar').addEventListener('click', () => descargarTodo('svg', 'image/svg+xml'));
 $('descargarDXF').addEventListener('click', () => descargarTodo('dxf', 'application/dxf'));
+
+// Enviar: abre el menú de compartir del sistema (correo, WhatsApp…) con los archivos
+// adjuntos. Algunos sistemas no aceptan DXF al compartir: entonces va solo el SVG.
+// Si el navegador no sabe compartir archivos, se descargan y se abre un correo nuevo
+// para adjuntarlos a mano.
+function archivosParaEnviar(formatos) {
+  return archivos.flatMap((a) => formatos.map((f) => new File([a[f]], `${a.nombre}.${f}`,
+    { type: f === 'svg' ? 'image/svg+xml' : 'application/dxf' })));
+}
+
+async function enviar() {
+  if (!archivos.length) return;
+  const titulo = archivos[0].nombre.replace(/_plancha\d+de\d+$/, '');
+  const texto = `Archivos para corte láser de ${titulo} (${archivos.length} ${archivos.length === 1 ? 'plancha' : 'planchas'}), hechos con Soluciones Carabanchel.`;
+  for (const formatos of [['svg', 'dxf'], ['svg']]) {
+    const files = archivosParaEnviar(formatos);
+    if (navigator.canShare?.({ files })) {
+      try {
+        await navigator.share({ files, title: titulo, text: texto });
+        return;
+      } catch (e) {
+        if (e.name === 'AbortError') return; // la persona cerró el menú
+        console.error(e); // p. ej. la página no tiene permiso para compartir: se sigue con el plan B
+        break;
+      }
+    }
+  }
+  // Sin compartir archivos: se descargan y se abre un correo con el asunto y el texto puestos.
+  descargarTodo('svg', 'image/svg+xml');
+  setTimeout(() => descargarTodo('dxf', 'application/dxf'), archivos.length * 400);
+  const cuerpo = `${texto}\n\nAdjunta los archivos que se acaban de descargar (están en la carpeta Descargas):\n` +
+    archivos.flatMap((a) => [`- ${a.nombre}.svg`, `- ${a.nombre}.dxf`]).join('\n');
+  setTimeout(() => {
+    location.href = `mailto:?subject=${encodeURIComponent(titulo)}&body=${encodeURIComponent(cuerpo)}`;
+  }, archivos.length * 800 + 200);
+}
+$('compartir').addEventListener('click', enviar);
 
 // Vista 3D en la ventanita: three.js solo se descarga si alguien la abre.
 let cargando = null;
