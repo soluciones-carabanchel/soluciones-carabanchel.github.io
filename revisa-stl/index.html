@@ -116,6 +116,9 @@
               <optgroup label="Resina · UniFormation GKtwo">
                 <option value="resina">Resina gris</option>
               </optgroup>
+              <optgroup label="Arcilla · JetClay mini">
+                <option value="arcilla">Arcilla (siempre en modo vaso)</option>
+              </optgroup>
             </select>
             <label class="check separado"><input type="checkbox" name="vaso" id="vaso"> Imprimir en modo vaso</label>
             <p class="ayuda" id="ayudaVaso">Una sola pared en espiral, sin tapa, sin relleno y sin soportes. Envía el cuerpo cerrado: el modo vaso lo activamos en el taller.</p>
@@ -154,7 +157,7 @@
         <ul>
           <li><b>Malla cerrada</b>: cada arista tiene que ser de exactamente dos caras. Si hay agujeros, se dibujan en azul en el 3D.</li>
           <li><b>Peso</b>: por encima de 300.000 caras avisa y por encima de 1.000.000 no se acepta. Los modelos escaneados o hechos con IA suelen pasarse.</li>
-          <li><b>Dónde cabe</b>: se mide la pieza tal como viene orientada (girarla sobre la cama sí vale). Impresoras: Bambu Lab H2S 340 × 320 × 340 mm, P1S y P2S 256 × 256 × 256 mm, UniFormation GKtwo 228 × 128 × 245 mm y JetClay mini Ø300 × 400 mm.</li>
+          <li><b>Dónde cabe</b>: se mide la pieza tal como viene orientada (girarla sobre la cama sí vale). Impresoras: Bambu Lab H2S 340 × 320 × 340 mm, P1S y P2S 256 × 256 × 256 mm, UniFormation GKtwo 228 × 128 × 245 mm y JetClay mini Ø300 × 400 mm, que solo imprime en modo vaso.</li>
           <li><b>Paredes finas</b>: desde cada cara se mide la distancia hasta la cara de enfrente. Con la boquilla de 0,4 mm, por debajo de 0,8 mm la pared queda frágil (naranja, hará falta la de 0,2) y por debajo de 0,4 mm no sale (morado).</li>
           <li><b>Soportes</b>: las caras que miran hacia abajo con más de 45° desde la vertical y no tocan la cama se marcan en rojo. Los soportes no entran en la horquilla de material; se calculan aparte, de forma aproximada, según lo que hay debajo de cada zona.</li>
           <li><b>Modo vaso</b>: se corta la pieza en capas y cada una tiene que ser un solo contorno. Tampoco puede tener voladizos (no admite soportes) y necesita una base plana. La tapa se imprime abierta y lo modelado por dentro no sale.</li>

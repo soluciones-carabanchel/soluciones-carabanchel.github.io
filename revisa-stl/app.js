@@ -15,6 +15,7 @@ let visor = null;
 let trabajador = null; // Worker, o false si el navegador no deja usarlo
 let turno = 0;         // para descartar análisis viejos
 let encuadrar = true;
+let materialAntes = null;
 
 function opciones() {
   const f = new FormData(form);
@@ -90,15 +91,23 @@ function estado(texto) {
 function pintar() {
   const op = opciones();
   const esResina = op.material === 'resina';
-  $('vaso').disabled = esResina;
+  const esArcilla = op.material === 'arcilla';
+  // La resina no tiene modo vaso; la arcilla (JetClay) siempre va en modo vaso.
+  if (esArcilla) $('vaso').checked = true;
+  else if (materialAntes === 'arcilla') $('vaso').checked = false;
+  materialAntes = op.material;
+  $('vaso').disabled = esResina || esArcilla;
   $('ayudaVaso').hidden = esResina;
+  $('ayudaVaso').textContent = esArcilla
+    ? 'La JetClay imprime siempre en modo vaso: una sola pared en espiral, sin tapa, sin relleno y sin soportes.'
+    : 'Una sola pared en espiral, sin tapa, sin relleno y sin soportes. Envía el cuerpo cerrado: el modo vaso lo activamos en el taller.';
   if (!resultado) return;
   const r = resultado;
   const rev = revisar(r, op);
 
   const v = $('veredicto');
   v.className = `veredicto ${rev.veredicto}`;
-  v.innerHTML = `${rev.titulo}<small>${rev.vaso ? 'En modo vaso · ' : ''}${{ pla: 'PLA', petg: 'PETG', tpu: 'TPU', resina: 'Resina' }[op.material]}</small>`;
+  v.innerHTML = `${rev.titulo}<small>${rev.vaso ? 'En modo vaso · ' : ''}${{ pla: 'PLA', petg: 'PETG', tpu: 'TPU', resina: 'Resina', arcilla: 'Arcilla' }[op.material]}</small>`;
   $('mensajes').innerHTML = rev.mensajes.map(([c, m]) => `<li class="${c}">${escapar(m)}</li>`).join('');
 
   const [tx, ty, tz] = r.caja.tam;
@@ -109,10 +118,10 @@ function pintar() {
   ].map(([k, b]) => `<div class="dato"><span>${k}</span><b>${b}</b></div>`).join('');
 
   // ¿Dónde cabe?
-  const tipo = esResina ? 'resina' : 'fdm';
+  const tipo = esResina ? 'resina' : esArcilla ? 'ldm' : 'fdm';
   const filas = [...rev.maquinas].sort((a, b) => (b.tipo === tipo) - (a.tipo === tipo));
   $('maquinas').innerHTML = '<thead><tr><th>Impresora</th><th class="num">Volumen · mm</th><th>Cabe</th></tr></thead><tbody>' +
-    filas.map((m) => `<tr class="${m.tipo === tipo ? '' : 'ajena'}"><td>${m.nombre}${m.uds > 1 ? ` <small>×${m.uds}</small>` : ''}<small>${TECNOLOGIAS[m.tipo]}</small></td>` +
+    filas.map((m) => `<tr class="${m.tipo === tipo ? '' : 'ajena'}"><td>${m.nombre}${m.uds > 1 ? ` <small>×${m.uds}</small>` : ''}<small>${TECNOLOGIAS[m.tipo]}${m.soloVaso ? ' · solo modo vaso' : ''}</small></td>` +
       `<td class="num">${m.diametro ? `Ø${m.diametro} × ${m.z}` : `${m.x} × ${m.y} × ${m.z}`}</td>` +
       `<td class="${m.cabe ? 'si' : 'no'}">${m.cabe ? '✓ Sí' : '✗ No'}</td></tr>`).join('') + '</tbody>';
 
@@ -120,7 +129,7 @@ function pintar() {
   const e = rev.estimacion;
   $('estimacion').innerHTML = e
     ? `<tbody><tr><td>Material</td><td>≈ ${e.material}</td></tr>` +
-      `<tr><td>Tiempo</td><td>≈ ${e.tiempo}</td></tr>` +
+      (e.tiempo ? `<tr><td>Tiempo</td><td>≈ ${e.tiempo}</td></tr>` : '') +
       (e.soporte ? `<tr><td>Soportes</td><td>+ ${e.soporte}<small>No incluidos arriba</small></td></tr>` : '') +
       `<tr><td colspan="2"><small>${e.nota} Orientativo: lo exacto lo da el laminador.</small></td></tr></tbody>`
     : '<tbody><tr><td><small>Sin estimación: la malla no está cerrada y su volumen no es fiable.</small></td></tr></tbody>';

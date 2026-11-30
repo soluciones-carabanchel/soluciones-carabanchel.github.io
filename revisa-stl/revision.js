@@ -7,7 +7,7 @@ export const IMPRESORAS = [
   { id: 'p1s', nombre: 'Bambu Lab P1S', uds: 1, tipo: 'fdm', x: 256, y: 256, z: 256 },
   { id: 'p2s', nombre: 'Bambu Lab P2S', uds: 4, tipo: 'fdm', x: 256, y: 256, z: 256 },
   { id: 'gktwo', nombre: 'UniFormation GKtwo', uds: 1, tipo: 'resina', x: 228, y: 128, z: 245 },
-  { id: 'jetclay', nombre: 'JetClay mini', uds: 1, tipo: 'ldm', diametro: 300, z: 400 },
+  { id: 'jetclay', nombre: 'JetClay mini', uds: 1, tipo: 'ldm', diametro: 300, z: 400, soloVaso: true },
 ];
 
 export const TECNOLOGIAS = { fdm: 'Filamento (FDM)', resina: 'Resina', ldm: 'Arcilla (LDM)' };
@@ -19,6 +19,7 @@ export const MATERIALES = {
   petg: { nombre: 'PETG', densidad: 1.27, tipo: 'fdm' },
   tpu: { nombre: 'TPU', densidad: 1.21, tipo: 'fdm' },
   resina: { nombre: 'resina gris', densidad: 1.1, tipo: 'resina' },
+  arcilla: { nombre: 'arcilla', densidad: 1.8, tipo: 'ldm' }, // pasta húmeda, aproximada
 };
 
 /** Límites de espesor (mm). Boquilla de 0,4 por defecto; hay de 0,2. */
@@ -35,6 +36,7 @@ export const SUPUESTOS = {
   soporte: [0.1, 0.2],                                 // fracción del volumen bajo los voladizos
   preparacion: 300,                                    // s: calentar y calibrar
   resina: { capa: 0.05, segundosCapa: [2.5, 4], preparacion: 120 },
+  arcilla: { linea: 2, base: 4 },                     // mm; supuesto hasta conocer la boquilla de la JetClay
 };
 
 /** Colores del 3D por categoría de cara. */
@@ -66,14 +68,15 @@ export function duracion(seg) {
 
 /**
  * Revisa el resultado de analizar() para un material y modo.
- *   opciones: { material: 'pla'|'petg'|'tpu'|'resina', vaso: bool }
+ *   opciones: { material: 'pla'|'petg'|'tpu'|'resina'|'arcilla', vaso: bool }
+ * La arcilla (JetClay) se imprime siempre en modo vaso.
  * Devuelve { veredicto: 'ok'|'aviso'|'error', titulo, mensajes: [[clase, texto]],
  *            maquinas, estimacion, categorias: Uint8Array (una por cara) }
  */
 export function revisar(r, { material = 'pla', vaso = false } = {}) {
   const mat = MATERIALES[material] ?? MATERIALES.pla;
   const tipo = mat.tipo;
-  const enVaso = vaso && tipo === 'fdm';
+  const enVaso = tipo === 'ldm' || (vaso && tipo === 'fdm');
   const msgs = [];
   const [tx, ty, tz] = r.caja.tam;
 
@@ -216,6 +219,16 @@ export function estimar(r, mat, enVaso, conSoporte) {
       tiempo: `${duracion(capas * S.resina.segundosCapa[0] + S.resina.preparacion)} – ${duracion(capas * S.resina.segundosCapa[1] + S.resina.preparacion)}`,
       soporte: conSoporte ? 'más algo de resina para los soportes' : null,
       nota: `Capas de ${num(S.resina.capa, 2)} mm. El tiempo depende de la altura, no del volumen.`,
+    };
+  }
+
+  if (mat.tipo === 'ldm') {
+    const v = r.vaso.areaLateral * S.arcilla.linea + r.vaso.areaBase * S.arcilla.base;
+    return {
+      material: `${rango(gramos(v), gramos(v))} de ${mat.nombre} húmeda`,
+      tiempo: null,
+      soporte: null,
+      nota: `Modo vaso con una pared de ${num(S.arcilla.linea)} mm y base de ${num(S.arcilla.base)} mm (supuesto).`,
     };
   }
 
