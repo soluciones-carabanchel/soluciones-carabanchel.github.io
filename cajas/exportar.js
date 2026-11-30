@@ -14,10 +14,51 @@ export const CAPAS = {
 import { textoATrazos, anchoTexto } from '../comun/fuente-trazo.js';
 
 const num = (n) => Number(n.toFixed(3));
+const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// Posiciones del texto en la pieza: fila (a arriba, m medio, b abajo) y columna
+// (i izquierda, c centro, d derecha). Giro en grados, en sentido horario.
+export const POSICIONES = ['ai', 'ac', 'ad', 'mi', 'mc', 'md', 'bi', 'bc', 'bd'];
+
+/**
+ * Texto de una pieza en su propio sistema (mm, y hacia abajo, origen arriba a la
+ * izquierda de la pieza montada). Devuelve null si la pieza va sin texto.
+ * cfg.rotulos[nombre] = { texto, tam, pos, giro }: lo que falte toma el valor por
+ * defecto (el nombre, tamaño automático, centro, 0°).
+ */
+export function rotulo(cfg, p) {
+  const r = cfg.rotulos?.[p.nombre] ?? {};
+  const texto = r.texto ?? p.nombre;
+  if (!texto.trim()) return null;
+  const giro = ((r.giro ?? 0) % 360 + 360) % 360;
+  const pos = POSICIONES.includes(r.pos) ? r.pos : 'mc';
+  const tumbado = giro % 180 !== 0;
+  // Medidas de la pieza vistas en la dirección del texto.
+  const W = tumbado ? p.h : p.w;
+  const H = tumbado ? p.w : p.h;
+  const auto = Math.max(3, Math.min(8, H / 7, (W * 0.8) / anchoTexto(texto, 1)));
+  const tam = r.tam > 0 ? r.tam : auto;
+  const largo = anchoTexto(texto, tam);
+  const caja = tumbado ? { w: tam, h: largo } : { w: largo, h: tam }; // en la pieza
+  const m = cfg.grosor + 2; // margen: fuera de la zona de pestañas
+  const cx = pos[1] === 'i' ? m + caja.w / 2 : pos[1] === 'd' ? p.w - m - caja.w / 2 : p.w / 2;
+  const cy = pos[0] === 'a' ? m + caja.h / 2 : pos[0] === 'b' ? p.h - m - caja.h / 2 : p.h / 2;
+  const girar = {
+    0: ([a, b]) => [a, b], 90: ([a, b]) => [-b, a], 180: ([a, b]) => [-a, -b], 270: ([a, b]) => [b, -a],
+  }[giro] ?? (([a, b]) => [a, b]);
+  const trazos = textoATrazos(texto, 0, 0, tam).map((tr) => tr.map((q) => {
+    const [a, b] = girar(q);
+    return [cx + a, cy + b];
+  }));
+  const cabe = caja.w <= p.w - 2 * m + 1e-6 && caja.h <= p.h - 2 * m + 1e-6;
+  return { texto, tam, auto, pos, giro, cx, cy, cabe, trazos };
+}
 
 /**
  * Pasa las piezas colocadas a un dibujo neutro (y hacia abajo, origen arriba a la izquierda).
- * Devuelve { ancho, alto, marco: {ancho, alto}, cortes: [[x,y]...][], textos: [{x,y,tam,texto,trazos}] }
+ * Devuelve { ancho, alto, marco: {ancho, alto}, cortes: [[x,y]...][], textos: [{x,y,tam,auto,pos,giro,cabe,pieza,texto,trazos}],
+ *   piezas: [{nombre,x,y,w,h}] }
+ * cfg.rotulos: ver rotulo().
  * Los textos van en fuente de trazo único: `trazos` son polilíneas abiertas que el
  * láser graba en una sola pasada.
  */
@@ -26,28 +67,34 @@ export function construirDibujo(cfg, disposicion) {
   const alto = Math.max(cfg.plancha.alto, disposicion.alto);
   const cortes = [];
   const textos = [];
+  const piezas = []; // rectángulo de cada pieza en la plancha (para editar su texto en el plano)
   for (const { pieza: p, x, y, girada } of disposicion.colocadas) {
     const tr = girada
       ? ([px, py]) => [x + py, y + px]
       : ([px, py]) => [x + px, y + (p.h - py)];
     cortes.push(p.contorno.map(tr));
+    const w = girada ? p.h : p.w;
+    const h = girada ? p.w : p.h;
+    piezas.push({ nombre: p.nombre, x, y, w, h });
     if (cfg.etiquetas) {
-      const w = girada ? p.h : p.w;
-      const h = girada ? p.w : p.h;
-      const tam = Math.max(3, Math.min(8, h / 7, (w * 0.8) / anchoTexto(p.nombre, 1)));
-      const cx = x + w / 2;
-      const cy = y + h / 2;
-      textos.push({ x: cx, y: cy, tam, texto: p.nombre, trazos: textoATrazos(p.nombre, cx, cy, tam) });
+      const t = rotulo(cfg, p);
+      if (t) {
+        // El texto se coloca en el sistema de la pieza (x a la derecha, y hacia abajo,
+        // con la pieza derecha como queda montada) y luego se lleva a la plancha.
+        const aPlancha = girada ? ([u, v]) => [x + p.h - v, y + u] : ([u, v]) => [x + u, y + v];
+        const c = aPlancha([t.cx, t.cy]);
+        textos.push({ ...t, x: c[0], y: c[1], pieza: p.nombre, trazos: t.trazos.map((tr) => tr.map(aPlancha)) });
+      }
     }
   }
-  return { ancho, alto, marco: { ancho: cfg.plancha.ancho, alto: cfg.plancha.alto }, cortes, textos };
+  return { ancho, alto, marco: { ancho: cfg.plancha.ancho, alto: cfg.plancha.alto }, cortes, textos, piezas };
 }
 
 export function aSVG(d, titulo = '') {
   const trazo = 0.1; // línea fina pero visible al abrir el archivo; en el software del láser se ajusta antes de lanzar
   const paths = d.cortes.map((c) => `<path d="${c.map(([x, y], i) => `${i ? 'L' : 'M'}${num(x)} ${num(y)}`).join('')}Z"/>`);
   const linea = (t) => t.map(([x, y], i) => `${i ? 'L' : 'M'}${num(x)} ${num(y)}`).join('');
-  const textos = d.textos.map((t) => `<path data-texto="${t.texto}" d="${t.trazos.map(linea).join('')}"/>`);
+  const textos = d.textos.map((t) => `<path data-texto="${esc(t.texto)}" d="${t.trazos.map(linea).join('')}"/>`);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${num(d.ancho)}mm" height="${num(d.alto)}mm" viewBox="0 0 ${num(d.ancho)} ${num(d.alto)}">
   <title>${titulo}</title>
