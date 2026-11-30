@@ -70,4 +70,4 @@ Convierte un texto en polilíneas para grabarlo con el láser en una sola pasada
 
 ## Máquinas y materiales (`materiales.js`)
 
-Medidas de las camas de los láseres (`MAQUINAS`) y materiales en plancha que vende el FabLab con sus formatos y precios (`MATERIALES`, lista de venta 26/27). `formatosPara(material, maquina)` devuelve los formatos que entran en la cama (girados si hace falta) y `materialesLaser()` los materiales con algún formato que entra en alguna máquina. Se cobra siempre la plancha entera. Al cambiar de curso, actualiza los precios y `CURSO_PRECIOS`.
+Máquinas (`MAQUINAS`: plancha habitual y `cama`, lo más grande que aceptan; la Widlaser admite hasta 1300 × 900) y materiales en plancha que vende el FabLab con sus formatos y precios (`MATERIALES`, lista de venta 26/27). `formatosPara(material, maquina)` devuelve los formatos que entran en la cama (girados si hace falta) y `materialesLaser()` los que se cortan en láser (hasta 10 mm, sin contrachapado de abedul) y entran en alguna máquina. Se cobra siempre la plancha entera. Al cambiar de curso, actualiza los precios y `CURSO_PRECIOS`.
