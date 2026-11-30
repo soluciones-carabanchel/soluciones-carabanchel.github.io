@@ -25,6 +25,12 @@
     .campos > label:has(input[readonly]) input { color: var(--suave) !important; cursor: not-allowed; }
     .campos > label:has(input[readonly]) .flechas { visibility: hidden; }
     .campos > label:has(input[readonly]) #nombreGrosor::after { content: ' · fijo'; font-weight: 600; }
+    @media (min-width: 821px) { .barra-descargas { position: relative; } } /* en móvil ya es fixed */
+    .panel-envio { position: absolute; left: 0; bottom: 100%; z-index: 6; max-width: 520px; background: var(--papel); border: var(--raya); border-left: 0; padding: 10px 12px; font-size: 13px; }
+    .panel-envio p { margin: 0 0 8px; }
+    .opciones-envio { display: flex; gap: 6px; flex-wrap: wrap; }
+    .opcion-envio { font: 600 12px var(--mono); text-transform: uppercase; text-decoration: none; padding: 6px 12px; border: var(--raya); background: var(--papel); color: var(--tinta); cursor: pointer; }
+    .opcion-envio:hover { background: var(--acento); }
     .icono-sobre { width: 0.95em; height: 0.72em; vertical-align: -0.02em; }
     .nota-campo { display: block; margin-top: 4px; font-size: 12px; color: var(--suave); }
     .cab-campo { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
@@ -126,6 +132,15 @@
           </div>
         </div>
         <div class="barra-descargas">
+          <div class="panel-envio" id="panelEnvio" role="dialog" aria-label="Enviar por correo" hidden>
+            <p>Los archivos se han descargado (están en <b>Descargas</b>). Abre un correo nuevo y adjúntalos:</p>
+            <div class="opciones-envio">
+              <a class="opcion-envio" id="correoGmail" target="_blank" rel="noopener">Gmail</a>
+              <a class="opcion-envio" id="correoOutlook" target="_blank" rel="noopener">Outlook</a>
+              <a class="opcion-envio" id="correoPrograma">Programa de correo</a>
+              <button class="opcion-envio" type="button" id="cerrarEnvio" aria-label="Cerrar">✕</button>
+            </div>
+          </div>
           <button class="boton secundario" id="descargar" type="button">↓ SVG</button>
           <button class="boton secundario" id="descargarDXF" type="button">↓ DXF</button>
           <button class="boton secundario" id="compartir" type="button" title="Enviar los archivos por correo u otra aplicación"><svg class="icono-sobre" viewBox="0 0 24 18" aria-hidden="true"><rect x="1" y="1" width="22" height="16" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M1 1l11 9 11-9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg> Enviar</button>
