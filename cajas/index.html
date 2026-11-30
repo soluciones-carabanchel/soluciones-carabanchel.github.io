@@ -21,6 +21,9 @@
     /* Solo lo propio de cajas: grosor de línea de cada capa en la vista previa */
     .panel input[readonly] { color: var(--suave); }
     .nota-campo { display: block; margin-top: 4px; font-size: 12px; color: var(--suave); }
+    .cab-campo { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .modo-pestana { font: 600 12px/1 var(--mono); width: 20px; height: 18px; padding: 0; border: 1.5px solid var(--tinta); background: transparent; color: var(--tinta); cursor: pointer; }
+    .modo-pestana:hover, .modo-pestana[aria-pressed=true] { background: var(--tinta); color: var(--papel); }
     .lienzo .corte path { stroke-width: 1.4px; }
     .lienzo .grabado path { stroke-width: 0.8px; }
     .lienzo .marco rect { stroke-width: 1px; }
@@ -57,13 +60,9 @@
             </label>
             <div class="campos dos separado">
               <label>Grosor <span class="unidad"><input type="number" name="grosor" value="3" min="0.5" step="0.1" inputmode="decimal" list="grosores"></span></label>
-              <label>Ancho de pestaña <span class="unidad"><input type="number" name="pestana" value="10" min="2" step="0.5" inputmode="decimal"></span></label>
+              <label for="pestana"><span class="cab-campo"><span id="nombrePestana">Pestaña aprox.</span><button type="button" class="modo-pestana" id="botonPestana" aria-pressed="false" title="Cambiar a pestaña exacta" aria-label="Cambiar a pestaña exacta">⇄</button></span> <span class="unidad"><input type="number" name="pestana" id="pestana" value="10" min="2" step="0.5" inputmode="decimal"></span><input type="hidden" name="modoPestana" value="orientativa"></label>
             </div>
             <datalist id="grosores"><option value="2"><option value="3"><option value="4"><option value="5"><option value="6"></datalist>
-            <div class="opciones separado" role="radiogroup" aria-label="Ancho de pestaña">
-              <label><input type="radio" name="modoPestana" value="orientativa" checked> Orientativa</label>
-              <label><input type="radio" name="modoPestana" value="exacta"> Exacta</label>
-            </div>
             <small class="nota-campo" id="notaPestana"></small>
             <label class="separado">Kerf (grosor del corte) <span class="unidad"><input type="number" name="kerf" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span>
               <small>Se compensa para que las piezas salgan a medida y las pestañas ajusten. Si quedan flojas, súbelo; si no entran, bájalo.</small>
@@ -144,7 +143,7 @@
         <li><b>Verde</b>: corte exterior. <b>Rojo</b>: grabado vectorial de los nombres (desactívalo si no lo quieres). <b>Magenta</b>: marco de la plancha, no se corta.</li>
         <li>Las piezas se colocan juntas en una esquina para dejar libre el retal más grande posible, que podrás aprovechar para otro trabajo.</li>
         <li><b>Material y coste</b>: con un material rígido del FabLab (maderas y metacrilatos; los cartones no se ofrecen), el grosor es el suyo y se calcula lo que cuesta con los precios de venta del curso 26/27. Se cobra siempre la plancha entera, aunque sobre material; por eso se elige la plancha más barata para tu caja (puedes elegir otra en «Plancha que se compra»). Con «Otra medida» o «Retal o material propio» no hay coste.</li>
-        <li><b>Ancho de pestaña</b>: lo recomendable es unas 3 veces el grosor (al elegir material se propone solo); no bajes de 2 veces (2,5 en metacrilato) ni pases de 5. <b>Orientativa</b>: cada borde se divide en un número impar de pestañas iguales y su ancho se ajusta para llenar el borde. <b>Exacta</b>: las pestañas miden justo lo que pones y lo que sobra se reparte entre las dos de los extremos, que salen algo más largas.</li>
+        <li><b>Ancho de pestaña</b>: lo recomendable es unas 3 veces el grosor (al elegir material se propone solo); no bajes de 2 veces (2,5 en metacrilato) ni pases de 5. <b>Aprox.</b> (por defecto): cada borde se divide en un número impar de pestañas iguales y su ancho se ajusta para llenar el borde. <b>Exacta</b> (botón ⇄ junto al nombre): las pestañas miden justo lo que pones y lo que sobra se reparte entre las dos de los extremos, que salen algo más largas.</li>
         <li>Haz primero una prueba con una esquina para comprobar el ajuste y corrige el kerf si hace falta.</li>
         <li>Las medidas son exteriores: el hueco interior útil aparece arriba como «interior».</li>
         <li><b>Montada en 3D</b>: la ventanita de la esquina muestra la caja montada con sus medidas reales (sin kerf). Amplíala para girarla y mover el deslizador de despiece y ver cómo encajan las pestañas.</li>

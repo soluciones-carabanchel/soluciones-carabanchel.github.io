@@ -97,9 +97,14 @@ function notaMaterial(cfg) {
 
 function actualizar() {
   const cfg = leer();
+  $('nombrePestana').textContent = cfg.pestanaExacta ? 'Pestaña exacta' : 'Pestaña aprox.';
+  $('botonPestana').setAttribute('aria-pressed', String(cfg.pestanaExacta));
+  const otro = cfg.pestanaExacta ? 'Cambiar a pestaña aproximada' : 'Cambiar a pestaña exacta';
+  $('botonPestana').title = otro;
+  $('botonPestana').setAttribute('aria-label', otro);
   $('notaPestana').textContent = cfg.pestanaExacta
-    ? 'Las pestañas miden justo eso; lo que sobra se reparte entre las de los extremos.'
-    : 'El ancho se ajusta en cada borde para que todas las pestañas sean iguales.';
+    ? 'Pestaña exacta: miden justo eso y lo que sobra se reparte entre las de los extremos.'
+    : 'Pestaña aprox.: el ancho se ajusta en cada borde para que todas sean iguales.';
   $('plancha').hidden = cfg.maquina !== 'otra';
 
   const { errores, avisos } = validar(cfg);
@@ -301,6 +306,13 @@ document.addEventListener('keydown', (e) => {
 });
 
 prepararUnidades(form);
+// Botón junto al nombre del campo: alterna pestaña aproximada / exacta.
+$('botonPestana').addEventListener('click', () => {
+  const modo = form.elements.modoPestana;
+  modo.value = modo.value === 'exacta' ? 'orientativa' : 'exacta';
+  actualizar();
+});
+
 rellenarMateriales();
 aplicarMaterial();
 $('material').addEventListener('change', aplicarMaterial);
