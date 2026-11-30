@@ -1,4 +1,4 @@
-import { piezasCaja, validar, tramos, ensamblarCaja } from './geometria.js';
+import { piezasCaja, validar, reparto, ensamblarCaja } from './geometria.js';
 import { colocar } from './nesting.js';
 import { construirDibujo, aSVG, aDXF } from './exportar.js';
 import { prepararUnidades } from '../comun/unidades.js';
@@ -19,6 +19,7 @@ function leer() {
     material, formato: f.get('formato') ?? 'auto',
     ancho: v('ancho'), fondo: v('fondo'), alto: v('alto'),
     grosor: v('grosor'), pestana: v('pestana'), kerf: v('kerf') || 0,
+    pestanaExacta: f.get('modoPestana') === 'exacta',
     separacion: Math.max(0, v('separacion') || 0),
     tapa: f.get('tapa') === 'si',
     etiquetas: f.get('etiquetas') === 'on',
@@ -82,7 +83,10 @@ function aplicarMaterial() {
   const m = MATERIALES.find((x) => x.id === $('material').value);
   const grosor = form.elements.grosor;
   grosor.readOnly = !!m;
-  if (m) grosor.value = m.grosor;
+  if (m) {
+    grosor.value = m.grosor;
+    form.elements.pestana.value = Math.round(3 * m.grosor); // recomendado: unas 3 veces el grosor
+  }
 }
 
 function notaMaterial(cfg) {
@@ -93,6 +97,9 @@ function notaMaterial(cfg) {
 
 function actualizar() {
   const cfg = leer();
+  $('notaPestana').textContent = cfg.pestanaExacta
+    ? 'Las pestañas miden justo eso; lo que sobra se reparte entre las de los extremos.'
+    : 'El ancho se ajusta en cada borde para que todas las pestañas sean iguales.';
   $('plancha').hidden = cfg.maquina !== 'otra';
 
   const { errores, avisos } = validar(cfg);
@@ -207,8 +214,8 @@ function actualizar() {
   $('descargarDXF').disabled = !n;
 
   const pest = (L) => {
-    const n = tramos(L, cfg.pestana);
-    return `${n} × ${fmt(L / n)}`;
+    const r = reparto(L, cfg.pestana, cfg.pestanaExacta);
+    return r.e > 1e-6 ? `${r.n} × ${fmt(r.s)} (extremos ${fmt(r.s + r.e)})` : `${r.n} × ${fmt(r.s)}`;
   };
   tabla.innerHTML = `
     <thead><tr><th>Pieza</th><th class="num">Medida (mm)</th><th class="num">Uds.</th></tr></thead>
