@@ -1,8 +1,8 @@
 // Ventanita flotante dentro de un visor (p. ej. la vista 3D de la disposición D3).
 // - Se mueve arrastrando su cabecera (.asa), sin salirse del visor.
 // - Se puede minimizar (solo queda la cabecera) y ampliar (ocupa el visor).
-// - Cambia de tamaño con el tirador de la esquina inferior izquierda o arrastrando
-//   los bordes izquierdo, derecho o inferior (doble clic: tamaño y sitio por defecto). El tamaño se recuerda en este navegador.
+// - Cambia de tamaño arrastrando sus bordes izquierdo, derecho o inferior (doble
+//   clic en un borde: tamaño y sitio por defecto). El tamaño se recuerda en este navegador.
 // En móvil la ventanita no flota (ver estilos.css) y no se arrastra ni cambia de tamaño.
 //
 //   const v = prepararVentana(elemento, { alMinimizar(minima) {}, cuerpo, clave });
@@ -77,11 +77,6 @@ export function prepararVentana(ventana, { alMinimizar, cuerpo = ventana.querySe
     const borde = document.createElement('span');
     borde.className = `borde borde-${lado}`;
     borde.title = 'Arrastra para cambiar el tamaño · doble clic: tamaño inicial';
-    if (lado === 'so') {
-      // La esquina inferior izquierda lleva un tirador visible: cuadradito con flecha diagonal.
-      borde.classList.add('tirador');
-      borde.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12L12 4M4 12h4.5M4 12V7.5M12 4H7.5M12 4v4.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="square"/></svg>';
-    }
     ventana.append(borde);
     borde.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || !flota() || ventana.classList.contains('amplia') || ventana.classList.contains('minima')) return;

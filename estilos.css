@@ -138,11 +138,6 @@ h3 { font-size: 24px; }
 .ventana3d .borde-e::after { top: 0; bottom: 0; right: 3.5px; width: 1.5px; }
 .ventana3d .borde-s::after { left: 0; right: 0; bottom: 3.5px; height: 1.5px; }
 .ventana3d .borde:hover::after, .ventana3d .borde.activo::after { opacity: 1; }
-.ventana3d .borde.tirador { left: 0; bottom: 0; width: 22px; height: 22px; display: grid; place-items: center;
-  background: var(--papel); color: var(--tinta); border-top: var(--raya); border-right: var(--raya); }
-.ventana3d .borde.tirador svg { width: 14px; height: 14px; }
-.ventana3d .borde.tirador:hover, .ventana3d .borde.tirador.activo { background: var(--acento); }
-.ventana3d .borde.tirador::after { display: none; }
 .ventana3d.redimensionando { user-select: none; }
 .ventana3d.amplia .borde, .ventana3d.minima .borde { display: none; }
 .botones-ventana { display: flex; gap: 4px; }
@@ -166,7 +161,7 @@ h3 { font-size: 24px; }
   /* En móvil la ventanita no flota: sin mover, ampliar ni minimizar, y con los controles siempre a la vista. */
   .ventana3d, .ventana3d.amplia, .ventana3d.minima { position: static; width: auto; }
   .ventana3d .asa { cursor: default; }
-  .ventana3d .borde, .ventana3d .borde.tirador { display: none; }
+  .ventana3d .borde { display: none; }
   .botones-ventana { display: none; }
   .ventana3d .lienzo3d, .ventana3d.amplia .lienzo3d, .ventana3d.minima .lienzo3d { display: block; height: 260px; flex: none; }
   .ventana3d .controles3d, .ventana3d.minima .controles3d { display: flex; }
