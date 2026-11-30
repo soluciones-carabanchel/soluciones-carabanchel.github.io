@@ -290,7 +290,7 @@ async function ampliar3D(amplia) {
 const ventana = prepararVentana($('ventana3d'), {
   alMinimizar: (minima) => {
     $('minimizar3d').setAttribute('aria-expanded', String(!minima));
-    $('minimizar3d').textContent = minima ? '□' : '–';
+    $('minimizar3d').textContent = minima ? '+' : '–';
     $('minimizar3d').setAttribute('aria-label', minima ? 'Mostrar la vista 3D' : 'Minimizar la vista 3D');
     if (minima && $('ventana3d').classList.contains('amplia')) ampliar3D(false);
   },
