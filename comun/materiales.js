@@ -1,0 +1,71 @@
+// Máquinas del FabLab y materiales en plancha que se venden al alumnado.
+// Precios: «Venta de materiales 26/27» del FabLab. Medidas en mm, precios en euros.
+//
+// Cada material lleva los formatos en que se vende. Una herramienta solo debe
+// ofrecer los formatos que entran en la cama de la máquina elegida (ver
+// `formatosPara`). Se cobra siempre la plancha entera, se use lo que se use.
+
+export const CURSO_PRECIOS = '26/27';
+
+export const MAQUINAS = {
+  trotec: { nombre: 'Trotec Speedy 100', ancho: 600, alto: 300 },
+  widlaser: { nombre: 'Widlaser 900', ancho: 1200, alto: 800 },
+};
+
+const f = (ancho, alto, precio) => ({ ancho, alto, precio });
+
+export const MATERIALES = [
+  // Maderas
+  { id: 'mdf3', tipo: 'Madera', nombre: 'MDF 3 mm', grosor: 3, formatos: [f(600, 300, 2), f(1200, 800, 5.5), f(1220, 610, 4.5), f(1220, 1220, 6.5), f(1220, 1830, 10), f(1220, 2440, 13)] },
+  { id: 'mdf5', tipo: 'Madera', nombre: 'MDF 5 mm', grosor: 5, formatos: [f(600, 300, 2.5), f(1200, 800, 6), f(1220, 610, 4.5), f(1220, 1220, 9), f(1220, 1830, 14), f(1220, 2440, 18)] },
+  // En la lista pone 1220 × 800; lo tomamos como 1200 × 800 (el formato de la Widlaser, como en MDF 3, 5 y 10).
+  { id: 'mdf7', tipo: 'Madera', nombre: 'MDF 7 mm', grosor: 7, formatos: [f(1200, 800, 8), f(1220, 610, 6), f(1220, 1220, 12.5), f(1220, 1830, 19), f(1220, 2440, 25)] },
+  { id: 'mdf10', tipo: 'Madera', nombre: 'MDF 10 mm', grosor: 10, formatos: [f(1200, 800, 10), f(1220, 610, 7), f(1220, 1220, 14), f(1220, 1830, 21), f(1220, 2440, 28)] },
+  { id: 'mdf16', tipo: 'Madera', nombre: 'MDF 16 mm', grosor: 16, formatos: [f(1220, 610, 11.5), f(1220, 1220, 23), f(1220, 1830, 34.5), f(1220, 2440, 46)] },
+  { id: 'mdf22', tipo: 'Madera', nombre: 'MDF 22 mm', grosor: 22, formatos: [f(1220, 610, 16), f(1220, 1220, 32), f(1220, 1830, 48), f(1220, 2440, 63.5)] },
+  { id: 'mdf30', tipo: 'Madera', nombre: 'MDF 30 mm', grosor: 30, formatos: [f(1220, 610, 22), f(1220, 1220, 43.5), f(1220, 1830, 65), f(1220, 2440, 87)] },
+  { id: 'chopo5', tipo: 'Madera', nombre: 'Contrachapado de chopo 5 mm', grosor: 5, formatos: [f(600, 300, 4), f(600, 1000, 7), f(1220, 610, 8.5), f(1220, 1220, 17), f(1220, 1830, 25), f(1220, 2440, 33.5)] },
+  { id: 'chopo15', tipo: 'Madera', nombre: 'Contrachapado de chopo 15 mm', grosor: 15, formatos: [f(1220, 610, 18), f(1220, 1220, 36), f(1220, 1830, 54.5), f(1220, 2440, 73)] },
+  { id: 'chopo18', tipo: 'Madera', nombre: 'Contrachapado de chopo 18 mm', grosor: 18, formatos: [f(1220, 610, 21.5), f(1220, 1220, 43), f(1220, 1830, 65), f(1220, 2440, 86.5)] },
+  { id: 'abedul9', tipo: 'Madera', nombre: 'Contrachapado de abedul 9 mm', grosor: 9, formatos: [f(1250, 625, 22.5), f(1250, 1250, 45), f(1250, 1875, 67), f(1250, 2500, 87.5)] },
+  { id: 'abedul15', tipo: 'Madera', nombre: 'Contrachapado de abedul 15 mm', grosor: 15, formatos: [f(1250, 625, 31), f(1250, 1250, 62), f(1250, 1875, 93.5), f(1250, 2500, 122)] },
+  { id: 'abedul18', tipo: 'Madera', nombre: 'Contrachapado de abedul 18 mm', grosor: 18, formatos: [f(1250, 625, 37), f(1250, 1250, 74), f(1250, 1875, 111.5), f(1250, 2500, 145.3)] },
+  { id: 'abedul30', tipo: 'Madera', nombre: 'Contrachapado de abedul 30 mm', grosor: 30, formatos: [f(1250, 625, 68), f(1250, 1250, 136), f(1250, 1875, 204.5), f(1250, 2500, 266.5)] },
+  // Plásticos
+  { id: 'meta2', tipo: 'Plástico', nombre: 'Metacrilato transparente 2 mm', grosor: 2, formatos: [f(600, 300, 8.5)] },
+  { id: 'meta3', tipo: 'Plástico', nombre: 'Metacrilato transparente 3 mm', grosor: 3, formatos: [f(600, 300, 10)] },
+  { id: 'meta4', tipo: 'Plástico', nombre: 'Metacrilato transparente 4 mm', grosor: 4, formatos: [f(600, 300, 11)] },
+  { id: 'meta5', tipo: 'Plástico', nombre: 'Metacrilato transparente 5 mm', grosor: 5, formatos: [f(600, 300, 12)] },
+  { id: 'metaHielo3', tipo: 'Plástico', nombre: 'Metacrilato hielo 3 mm', grosor: 3, formatos: [f(600, 300, 10)] },
+  { id: 'metaHielo5', tipo: 'Plástico', nombre: 'Metacrilato hielo 5 mm', grosor: 5, formatos: [f(600, 300, 15)] },
+  { id: 'metaBlanco3', tipo: 'Plástico', nombre: 'Metacrilato blanco opaco 3 mm', grosor: 3, formatos: [f(600, 300, 10)] },
+  { id: 'metaNegro3', tipo: 'Plástico', nombre: 'Metacrilato negro opaco 3 mm', grosor: 3, formatos: [f(600, 300, 10)] },
+  { id: 'metaEspejo2', tipo: 'Plástico', nombre: 'Metacrilato espejo 2 mm', grosor: 2, formatos: [f(600, 300, 12)] },
+  // Cartones
+  { id: 'gris1', tipo: 'Cartón', nombre: 'Cartón gris 1 mm', grosor: 1, formatos: [f(1050, 750, 2)] },
+  { id: 'gris2', tipo: 'Cartón', nombre: 'Cartón gris 2 mm', grosor: 2, formatos: [f(1050, 750, 3.2)] },
+  { id: 'blanco125', tipo: 'Cartón', nombre: 'Cartón blanco 1,25 mm', grosor: 1.25, formatos: [f(1050, 750, 3)] },
+  { id: 'blanco175', tipo: 'Cartón', nombre: 'Cartón blanco 1,75 mm', grosor: 1.75, formatos: [f(1050, 750, 4.5)] },
+  { id: 'pancaster115', tipo: 'Cartón', nombre: 'Pancaster 1,15 mm', grosor: 1.15, formatos: [f(1020, 720, 1.7)] },
+  { id: 'pancaster155', tipo: 'Cartón', nombre: 'Pancaster 1,55 mm', grosor: 1.55, formatos: [f(1020, 720, 2.5)] },
+  { id: 'corrugado15', tipo: 'Cartón', nombre: 'Cartón corrugado 1,5 mm', grosor: 1.5, formatos: [f(1050, 750, 1.6)] },
+];
+
+/**
+ * Formatos de un material que entran en la cama de la máquina, girados si hace
+ * falta para que coincidan con la orientación de la cama.
+ */
+export function formatosPara(material, maquina) {
+  return material.formatos.flatMap((fo) => {
+    if (fo.ancho <= maquina.ancho && fo.alto <= maquina.alto) return [{ ...fo }];
+    if (fo.alto <= maquina.ancho && fo.ancho <= maquina.alto) return [{ ...fo, ancho: fo.alto, alto: fo.ancho }];
+    return [];
+  });
+}
+
+/** Materiales que se pueden cortar en alguna de las máquinas (algún formato entra en su cama). */
+export function materialesLaser() {
+  return MATERIALES.filter((m) => Object.values(MAQUINAS).some((q) => formatosPara(m, q).length));
+}
+
+export const euros = (n) => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });

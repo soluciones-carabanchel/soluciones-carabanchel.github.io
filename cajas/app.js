@@ -3,11 +3,7 @@ import { colocar } from './nesting.js';
 import { construirDibujo, aSVG, aDXF } from './exportar.js';
 import { prepararUnidades } from '../comun/unidades.js';
 import { prepararVentana } from '../comun/ventana.js';
-
-const MAQUINAS = {
-  trotec: { nombre: 'Trotec Speedy 100', ancho: 600, alto: 300 },
-  widlaser: { nombre: 'Widlaser 900', ancho: 1200, alto: 800 },
-};
+import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros } from '../comun/materiales.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('formulario');
@@ -18,7 +14,9 @@ function leer() {
   const v = (k) => parseFloat(String(f.get(k)).replace(',', '.'));
   const maquina = f.get('maquina');
   const plancha = MAQUINAS[maquina] ?? { nombre: 'Plancha', ancho: v('planchaAncho'), alto: v('planchaAlto') };
+  const material = MATERIALES.find((m) => m.id === f.get('material')) ?? null;
   return {
+    material, formato: f.get('formato') ?? 'auto',
     ancho: v('ancho'), fondo: v('fondo'), alto: v('alto'),
     grosor: v('grosor'), pestana: v('pestana'), kerf: v('kerf') || 0,
     separacion: Math.max(0, v('separacion') || 0),
@@ -31,6 +29,66 @@ function leer() {
 let archivos = []; // un {nombre, svg, dxf} por plancha
 let ultimaCfg = null;
 let visor = null; // se crea la primera vez que se abre la vista 3D
+
+// ---- Material y coste ----
+// Se cobra siempre la plancha entera. Con «Otra medida» se entiende que es un
+// retal o material que trae el alumno, y no se calcula coste.
+
+const SEP = (cfg) => Math.max(cfg.separacion, cfg.kerf);
+
+/** Coloca las piezas en cada formato del material que entra en la máquina y calcula su coste. */
+function opcionesDeCompra(piezas, cfg, maquina) {
+  return formatosPara(cfg.material, maquina).map((fo, i) => {
+    const disposicion = colocar(piezas, fo.ancho, fo.alto, 5, SEP(cfg));
+    const n = disposicion.planchas.length;
+    return { i, formato: fo, disposicion, n, coste: n * fo.precio, valida: !disposicion.noCaben.length };
+  });
+}
+
+/** La opción más barata; a igual precio, la de menos planchas y luego la más pequeña. */
+function masBarata(opciones) {
+  const validas = opciones.filter((o) => o.valida);
+  return validas.sort((a, b) => a.coste - b.coste || a.n - b.n ||
+    a.formato.ancho * a.formato.alto - b.formato.ancho * b.formato.alto)[0] ?? null;
+}
+
+/** Rellena el desplegable de planchas que se pueden comprar, conservando la elección si sigue existiendo. */
+function rellenarFormatos(cfg) {
+  const sel = $('formato');
+  const conCoste = cfg.material && cfg.maquina !== 'otra';
+  $('campoFormato').hidden = !conCoste;
+  const formatos = conCoste ? formatosPara(cfg.material, MAQUINAS[cfg.maquina]) : [];
+  const clave = `${cfg.material?.id}|${cfg.maquina}`;
+  if (sel.dataset.clave === clave) return;
+  sel.dataset.clave = clave;
+  const antes = sel.value;
+  sel.innerHTML = '<option value="auto">La más barata para esta caja</option>' +
+    formatos.map((fo, i) => `<option value="${i}">${fo.ancho} × ${fo.alto} mm · ${euros(fo.precio)}</option>`).join('');
+  sel.value = [...sel.options].some((o) => o.value === antes) ? antes : 'auto';
+}
+
+function rellenarMateriales() {
+  const grupos = {};
+  for (const m of materialesLaser()) (grupos[m.tipo] ??= []).push(m);
+  $('material').innerHTML = '<option value="propio">Retal o material propio (sin coste)</option>' +
+    Object.entries(grupos).map(([tipo, ms]) => `<optgroup label="${tipo}">` +
+      ms.map((m) => `<option value="${m.id}">${m.nombre}</option>`).join('') + '</optgroup>').join('');
+  $('material').value = 'mdf3';
+}
+
+/** Al elegir un material, el grosor es el suyo y no se puede cambiar. */
+function aplicarMaterial() {
+  const m = MATERIALES.find((x) => x.id === $('material').value);
+  const grosor = form.elements.grosor;
+  grosor.readOnly = !!m;
+  if (m) grosor.value = m.grosor;
+}
+
+function notaMaterial(cfg) {
+  $('notaMaterial').textContent = !cfg.material ? 'Sin coste: pon el grosor real de tu material.'
+    : cfg.maquina === 'otra' ? 'Con otra medida se entiende que es un retal o material propio: sin coste.'
+      : 'El grosor es el del material. Se cobra la plancha entera, aunque sobre material.';
+}
 
 function actualizar() {
   const cfg = leer();
@@ -58,10 +116,28 @@ function actualizar() {
   const piezas = piezasCaja(cfg);
   ultimaCfg = cfg;
   if (visor) visor.mostrar(ensamblarCaja(cfg), { encuadrar: false });
-  const disposicion = colocar(piezas, cfg.plancha.ancho, cfg.plancha.alto, 5, Math.max(cfg.separacion, cfg.kerf));
+  // Plancha sobre la que se colocan las piezas y lo que cuesta.
+  rellenarFormatos(cfg);
+  notaMaterial(cfg);
+  let compra = null; // { formato, n, coste } si el material se compra en el FabLab
+  let disposicion;
+  avisos.forEach((m) => mensajes.push(['aviso', m]));
+  if (cfg.material && cfg.maquina !== 'otra') {
+    const maquina = MAQUINAS[cfg.maquina];
+    const opciones = opcionesDeCompra(piezas, cfg, maquina);
+    if (!opciones.length) {
+      const otra = Object.entries(MAQUINAS).find(([k, q]) => k !== cfg.maquina && formatosPara(cfg.material, q).length);
+      mensajes.push(['error', `El ${cfg.material.nombre} no se vende en ninguna plancha que entre en la ${maquina.nombre}.` +
+        (otra ? ` Prueba con la ${otra[1].nombre}.` : '')]);
+    } else {
+      compra = cfg.formato === 'auto' ? masBarata(opciones) ?? opciones[0] : opciones[Number(cfg.formato)] ?? opciones[0];
+      cfg.plancha = { nombre: cfg.material.nombre, ancho: compra.formato.ancho, alto: compra.formato.alto };
+      disposicion = compra.disposicion;
+    }
+  }
+  disposicion ??= colocar(piezas, cfg.plancha.ancho, cfg.plancha.alto, 5, SEP(cfg));
   const { planchas, noCaben } = disposicion;
   const medidaPlancha = `${cfg.plancha.ancho} × ${cfg.plancha.alto} mm`;
-  avisos.forEach((m) => mensajes.push(['aviso', m]));
   if (noCaben.length) {
     const lista = noCaben.map((p) => `«${p.nombre}» (${fmt(p.w, 0)} × ${fmt(p.h, 0)} mm)`).join(', ');
     mensajes.push(['error', (noCaben.length === 1 ? `La pieza ${lista} es más grande` : `Las piezas ${lista} son más grandes`) +
@@ -75,13 +151,26 @@ function actualizar() {
       (r && r.ancho > 20 && r.alto > 20 ? ` Queda libre un retal de ${fmt(r.ancho, 0)} × ${fmt(r.alto, 0)} mm.` : '')]);
   } else if (planchas.length > 1) {
     let sugerencia = '';
-    if (cfg.maquina === 'trotec') {
+    if (cfg.maquina === 'trotec' && !cfg.material) {
       const w = MAQUINAS.widlaser;
-      const enWidlaser = colocar(piezas, w.ancho, w.alto, 5, Math.max(cfg.separacion, cfg.kerf));
+      const enWidlaser = colocar(piezas, w.ancho, w.alto, 5, SEP(cfg));
       if (enWidlaser.cabe) sugerencia = ' En la Widlaser 900 cabrían en una sola plancha.';
     }
     mensajes.push(['aviso', `No caben en una sola plancha: se reparten en ${planchas.length} planchas de ${medidaPlancha}` +
       ` (${planchas.map((pl) => pl.colocadas.length).join(' + ')} piezas). Al descargar sale un archivo por plancha.${sugerencia}`]);
+  }
+  if (compra) {
+    let texto = `Material: ${compra.n === 1 ? 'una plancha' : `${compra.n} planchas`} de ${cfg.material.nombre} de ${medidaPlancha}` +
+      ` a ${euros(compra.formato.precio)}${compra.n > 1 ? ` = ${euros(compra.coste)}` : ''}. Se cobra la plancha entera.`;
+    // ¿Saldría más barato en la otra máquina?
+    for (const [k, q] of Object.entries(MAQUINAS)) {
+      if (k === cfg.maquina) continue;
+      const otra = masBarata(opcionesDeCompra(piezas, cfg, q));
+      if (otra && otra.coste < compra.coste - 1e-9) {
+        texto += ` En la ${q.nombre} saldría por ${euros(otra.coste)} (${otra.n === 1 ? 'una plancha' : `${otra.n} planchas`} de ${otra.formato.ancho} × ${otra.formato.alto} mm).`;
+      }
+    }
+    mensajes.push(['ok', texto]);
   }
   $('mensajes').innerHTML = mensajes.map(([c, m]) => `<li class="${c}">${m}</li>`).join('');
 
@@ -90,7 +179,9 @@ function actualizar() {
   resumen.innerHTML = `
     <div class="dato"><b>${fmt(cfg.ancho)} × ${fmt(cfg.fondo)} × ${fmt(cfg.alto)}</b><span>exterior (mm)</span></div>
     <div class="dato"><b>${interior.map((v) => fmt(v)).join(' × ')}</b><span>interior útil (mm)</span></div>
-    <div class="dato"><b>${piezas.length}</b><span>piezas</span></div>`;
+    <div class="dato"><b>${piezas.length}</b><span>piezas</span></div>
+    <div class="dato"><b>${compra ? euros(compra.coste) : '—'}</b><span>${compra ? `material (${compra.n} × ${euros(compra.formato.precio)})`
+      : cfg.material && cfg.maquina !== 'otra' ? 'material: no se vende para esta máquina' : 'material: retal o propio, sin coste'}</span></div>`;
 
   const titulo = `Caja ${cfg.ancho}×${cfg.fondo}×${cfg.alto} mm, grosor ${cfg.grosor} mm, kerf ${cfg.kerf} mm`;
   const base = `caja_${cfg.ancho}x${cfg.fondo}x${cfg.alto}_e${cfg.grosor}${cfg.tapa ? '' : '_abierta'}`.replace(/,/g, '.');
@@ -202,6 +293,9 @@ document.addEventListener('keydown', (e) => {
 });
 
 prepararUnidades(form);
+rellenarMateriales();
+aplicarMaterial();
+$('material').addEventListener('change', aplicarMaterial);
 form.addEventListener('input', actualizar);
 form.addEventListener('change', actualizar);
 actualizar();

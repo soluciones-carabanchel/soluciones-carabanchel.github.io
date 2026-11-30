@@ -19,6 +19,7 @@
   </script>
   <style>
     /* Solo lo propio de cajas: grosor de línea de cada capa en la vista previa */
+    .panel input[readonly] { color: var(--suave); }
     .lienzo .corte path { stroke-width: 1.4px; }
     .lienzo .grabado path { stroke-width: 0.8px; }
     .lienzo .marco rect { stroke-width: 1px; }
@@ -50,7 +51,10 @@
 
           <fieldset>
             <legend>Material</legend>
-            <div class="campos dos">
+            <label>Material <select name="material" id="material" aria-label="Material"></select>
+              <small id="notaMaterial"></small>
+            </label>
+            <div class="campos dos separado">
               <label>Grosor <span class="unidad"><input type="number" name="grosor" value="3" min="0.5" step="0.1" inputmode="decimal" list="grosores"></span></label>
               <label>Ancho de pestaña <span class="unidad"><input type="number" name="pestana" value="10" min="2" step="0.5" inputmode="decimal"></span></label>
             </div>
@@ -74,8 +78,9 @@
             <select name="maquina" aria-label="Máquina láser">
               <option value="trotec" selected>Trotec Speedy 100 · 600 × 300 mm</option>
               <option value="widlaser">Widlaser 900 · 1200 × 800 mm</option>
-              <option value="otra">Otra plancha…</option>
+              <option value="otra">Otra medida: retal o material propio…</option>
             </select>
+            <label class="separado" id="campoFormato">Plancha que se compra <select name="formato" id="formato" aria-label="Plancha que se compra"></select></label>
             <label class="separado">Separación entre piezas <span class="unidad"><input type="number" name="separacion" value="3" min="0" max="20" step="0.5" inputmode="decimal"></span></label>
             <div class="campos dos separado" id="plancha" hidden>
               <label>Ancho plancha <span class="unidad"><input type="number" name="planchaAncho" value="600" min="50" step="1" inputmode="decimal"></span></label>
@@ -132,6 +137,7 @@
         <li><b>DXF</b>: para Rhino, AutoCAD u otros programas. Trae tres capas (CORTE_EXTERIOR, GRABADO_VECTORIAL y MARCO) con su color asignado y las líneas en color «por capa». Está en milímetros: si el programa pregunta las unidades al importar, elige mm.</li>
         <li><b>Verde</b>: corte exterior. <b>Rojo</b>: grabado vectorial de los nombres (desactívalo si no lo quieres). <b>Magenta</b>: marco de la plancha, no se corta.</li>
         <li>Las piezas se colocan juntas en una esquina para dejar libre el retal más grande posible, que podrás aprovechar para otro trabajo.</li>
+        <li><b>Material y coste</b>: con un material del FabLab, el grosor es el suyo y se calcula lo que cuesta con los precios de venta del curso 26/27. Se cobra siempre la plancha entera, aunque sobre material; por eso se elige la plancha más barata para tu caja (puedes elegir otra en «Plancha que se compra»). Con «Otra medida» o «Retal o material propio» no hay coste.</li>
         <li>Haz primero una prueba con una esquina para comprobar el ajuste y corrige el kerf si hace falta.</li>
         <li>Las medidas son exteriores: el hueco interior útil aparece arriba como «interior».</li>
         <li><b>Montada en 3D</b>: la ventanita de la esquina muestra la caja montada con sus medidas reales (sin kerf). Amplíala para girarla y mover el deslizador de despiece y ver cómo encajan las pestañas.</li>
