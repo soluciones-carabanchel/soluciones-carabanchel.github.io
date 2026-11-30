@@ -96,7 +96,28 @@ function notaMaterial(cfg) {
       : 'El grosor es el del material. Se cobra la plancha entera, aunque sobre material.';
 }
 
+/**
+ * Cada máquina corta hasta un grosor (la Trotec, 5 mm): las que no sirven para el
+ * grosor elegido se desactivan y, si estaba elegida una de ellas, se cambia a otra.
+ * Devuelve el aviso que hay que mostrar, si se cambió de máquina.
+ */
+function limitarMaquinas() {
+  const sel = form.elements.maquina;
+  const grosor = parseFloat(String(form.elements.grosor.value).replace(',', '.'));
+  for (const op of sel.options) {
+    const q = MAQUINAS[op.value];
+    op.disabled = !!q && grosor > q.grosorMax;
+    if (q) op.title = op.disabled ? `Corta hasta ${q.grosorMax} mm de grosor` : '';
+  }
+  if (!sel.selectedOptions[0]?.disabled) return null;
+  const antes = MAQUINAS[sel.value];
+  const otra = [...sel.options].find((op) => !op.disabled);
+  sel.value = otra.value;
+  return `La ${antes.nombre} corta hasta ${antes.grosorMax} mm de grosor: se ha cambiado a ${MAQUINAS[otra.value]?.nombre ?? 'otra medida'}.`;
+}
+
 function actualizar() {
+  const cambioMaquina = limitarMaquinas();
   const cfg = leer();
   $('nombrePestana').textContent = cfg.pestanaExacta ? 'Pestaña exacta' : 'Pestaña aprox.';
   $('botonPestana').setAttribute('aria-pressed', String(cfg.pestanaExacta));
@@ -137,11 +158,12 @@ function actualizar() {
   let compra = null; // { formato, n, coste } si el material se compra en el FabLab
   let disposicion;
   avisos.forEach((m) => mensajes.push(['aviso', m]));
+  if (cambioMaquina) mensajes.push(['aviso', cambioMaquina]);
   if (cfg.material && cfg.maquina !== 'otra') {
     const maquina = MAQUINAS[cfg.maquina];
     const opciones = opcionesDeCompra(piezas, cfg, maquina);
     if (!opciones.length) {
-      const otra = Object.entries(MAQUINAS).find(([k, q]) => k !== cfg.maquina && formatosPara(cfg.material, q).length);
+      const otra = Object.entries(MAQUINAS).find(([k, q]) => k !== cfg.maquina && cfg.grosor <= q.grosorMax && formatosPara(cfg.material, q).length);
       mensajes.push(['error', `El ${cfg.material.nombre} no se vende en ninguna plancha que entre en la ${maquina.nombre}.` +
         (otra ? ` Prueba con la ${otra[1].nombre}.` : '')]);
     } else {
@@ -179,7 +201,7 @@ function actualizar() {
       ` a ${euros(compra.formato.precio)}${compra.n > 1 ? ` = ${euros(compra.coste)}` : ''}. Se cobra la plancha entera.`;
     // ¿Saldría más barato en la otra máquina?
     for (const [k, q] of Object.entries(MAQUINAS)) {
-      if (k === cfg.maquina) continue;
+      if (k === cfg.maquina || cfg.grosor > q.grosorMax) continue;
       const otra = masBarata(opcionesDeCompra(piezas, cfg, q));
       if (otra && otra.coste < compra.coste - 1e-9) {
         texto += ` En la ${q.nombre} saldría por ${euros(otra.coste)} (${otra.n === 1 ? 'una plancha' : `${otra.n} planchas`} de ${otra.formato.ancho} × ${otra.formato.alto} mm).`;

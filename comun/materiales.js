@@ -9,10 +9,10 @@
 export const CURSO_PRECIOS = '26/27';
 
 // ancho/alto: plancha habitual de la máquina (la que se usa con material propio).
-// cama: lo más grande que acepta la máquina.
+// cama: lo más grande que acepta la máquina. grosorMax: lo más grueso que se corta en ella.
 export const MAQUINAS = {
-  trotec: { nombre: 'Trotec Speedy 100', ancho: 600, alto: 300, cama: { ancho: 600, alto: 300 } },
-  widlaser: { nombre: 'Widlaser 900', ancho: 1200, alto: 800, cama: { ancho: 1300, alto: 900 } },
+  trotec: { nombre: 'Trotec Speedy 100', ancho: 600, alto: 300, cama: { ancho: 600, alto: 300 }, grosorMax: 5 },
+  widlaser: { nombre: 'Widlaser 900', ancho: 1200, alto: 800, cama: { ancho: 1300, alto: 900 }, grosorMax: 10 },
 };
 
 export const GROSOR_MAX_LASER = 10;
