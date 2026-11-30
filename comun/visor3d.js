@@ -25,6 +25,9 @@
 //   visor.mostrar(piezas);
 //   visor.despiece(0.5);   // separa las piezas (0 = montado, 1 = muy separado)
 //
+// También muestra mallas de triángulos, como las de un STL:
+//   visor.mostrarMalla({ posiciones, categorias, paleta, lineas });
+//
 // La página tiene que declarar dónde está three.js con un importmap
 // (ver comun/README.md).
 
@@ -131,7 +134,10 @@ export function crearVisor(contenedor, opciones = {}) {
 
   function limpiar() {
     for (const { obj } of objetos) {
-      obj.traverse((o) => o.geometry?.dispose());
+      obj.traverse((o) => {
+        o.geometry?.dispose();
+        if (o.userData.materialPropio) o.material.dispose();
+      });
       grupo.remove(obj);
     }
     objetos = [];
@@ -145,6 +151,53 @@ export function crearVisor(contenedor, opciones = {}) {
       grupo.add(obj);
       objetos.push({ obj, n: normalDe(p.colocacion) });
     }
+    prepararDespiece();
+    if (suelo) ponerSuelo();
+    if (recolocar) encuadrar();
+    aplicarDespiece();
+    pendiente = true;
+  }
+
+  /**
+   * Muestra una malla de triángulos (p. ej. un STL) en lugar de piezas.
+   *   posiciones: Float32Array, 9 números por triángulo (mm)
+   *   categorias: Uint8Array opcional, una por triángulo: índice en `paleta`
+   *   paleta: colores de cada categoría (por defecto, todo del color del material)
+   *   lineas: Float32Array opcional, 6 números por segmento, dibujados encima
+   *   colorLineas: color de esas líneas
+   */
+  function mostrarMalla({ posiciones, categorias, paleta = [COLOR_MATERIAL], lineas, colorLineas = '#0057ff' },
+    { encuadrar: recolocar = true } = {}) {
+    limpiar();
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(posiciones, 3));
+    const nT = posiciones.length / 9;
+    const colores = new Float32Array(posiciones.length);
+    const tonos = paleta.map((c) => new THREE.Color(c));
+    for (let t = 0; t < nT; t++) {
+      const c = tonos[categorias?.[t] ?? 0] ?? tonos[0];
+      for (let k = 0; k < 3; k++) { colores[t * 9 + k * 3] = c.r; colores[t * 9 + k * 3 + 1] = c.g; colores[t * 9 + k * 3 + 2] = c.b; }
+    }
+    geom.setAttribute('color', new THREE.BufferAttribute(colores, 3));
+    geom.computeVertexNormals(); // sin índices: cada triángulo, plano
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.8, metalness: 0, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+    });
+    const malla = new THREE.Mesh(geom, mat);
+    malla.userData.materialPropio = true;
+    const obj = new THREE.Group();
+    obj.add(malla);
+    if (lineas?.length) {
+      const lg = new THREE.BufferGeometry();
+      lg.setAttribute('position', new THREE.BufferAttribute(lineas, 3));
+      const l = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: colorLineas, depthTest: false }));
+      l.renderOrder = 1;
+      l.userData.materialPropio = true;
+      obj.add(l);
+    }
+    grupo.add(obj);
+    objetos.push({ obj, n: new THREE.Vector3(0, 0, 1) });
     prepararDespiece();
     if (suelo) ponerSuelo();
     if (recolocar) encuadrar();
@@ -241,12 +294,12 @@ export function crearVisor(contenedor, opciones = {}) {
     renderer.domElement.remove();
   }
 
-  return { mostrar, despiece, encuadrar, destruir, renderer, escena, camara };
+  return { mostrar, mostrarMalla, despiece, encuadrar, destruir, renderer, escena, camara };
 }
 
 function visorVacio() {
   const nada = () => {};
-  return { mostrar: nada, despiece: nada, encuadrar: nada, destruir: nada };
+  return { mostrar: nada, mostrarMalla: nada, despiece: nada, encuadrar: nada, destruir: nada };
 }
 
 function normalDe(colocacion) {

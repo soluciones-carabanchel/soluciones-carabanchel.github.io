@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revisa STL · Soluciones Carabanchel</title>
+  <meta name="description" content="Comprueba si un STL se puede imprimir en las impresoras 3D del FabLab: malla cerrada, peso, dónde cabe, paredes finas, soportes, modo vaso y una horquilla de material y tiempo.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../estilos.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../comun/vendor/three/three.module.js",
+        "three/addons/": "../comun/vendor/three/addons/"
+      }
+    }
+  </script>
+  <style>
+    /* Solo lo propio de Revisa STL */
+    .soltar {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      border: 1.5px dashed var(--tinta); padding: 18px 12px; text-align: center; cursor: pointer;
+      font: 900 22px/1.05 var(--titulos); text-transform: uppercase;
+    }
+    .soltar:hover, .soltar.encima, .soltar:focus-within { background: var(--acento); }
+    .soltar input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .soltar .archivo { font: 400 12px var(--mono); text-transform: none; word-break: break-all; }
+    .ejemplos { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 12px; margin-top: 8px; }
+    .ejemplos button { font: 12px var(--mono); padding: 0; border: 0; background: none; text-decoration: underline; cursor: pointer; color: var(--tinta); }
+    .ejemplos button:hover { background: var(--acento); }
+
+    .veredicto { border: var(--raya); padding: 10px 14px 8px; font: 900 34px/1 var(--titulos); text-transform: uppercase; }
+    .veredicto small { display: block; font: 400 12px var(--mono); text-transform: none; margin-top: 4px; }
+    .veredicto.ok { background: #3dff6e; }
+    .veredicto.aviso { background: #ffe600; }
+    .veredicto.error { background: #ff3b30; color: #fff; }
+    .veredicto.pensando { background: var(--gris); }
+
+    .lienzo3d.grande { height: 440px; border: var(--raya); background: var(--gris); }
+    .lienzo3d .vacio { cursor: pointer; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; font: 900 28px/1.05 var(--titulos); text-transform: uppercase; }
+    .lienzo3d .vacio:hover { background: var(--acento); }
+    .lienzo3d .vacio span { font: 400 13px var(--mono); text-transform: none; }
+    .zona.salida.encima .lienzo3d { outline: 4px solid var(--acento); outline-offset: -4px; }
+    .botones3d { position: absolute; right: 8px; top: 8px; z-index: 1; }
+
+    .datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .datos h3 { font-size: 22px; margin: 0; }
+    .tabla td.si { color: var(--ok); font-weight: 600; white-space: nowrap; }
+    .tabla td.no { color: var(--error); font-weight: 600; white-space: nowrap; }
+    .tabla tr.ajena td { color: var(--suave); }
+    .tabla tr.ajena td.si, .tabla tr.ajena td.no { font-weight: 400; }
+    .tabla td small { display: block; color: var(--suave); font-size: 12px; }
+    .estimacion td:last-child { font-weight: 600; }
+
+    .leyenda-3d { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 16px; border-top: var(--raya); font: 12px var(--mono); }
+    .leyenda-3d i { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--tinta); vertical-align: -1px; margin-right: 6px; }
+    .leyenda-3d i.linea { height: 3px; border: 0; vertical-align: 3px; }
+    .detalles { padding-top: 24px; }
+
+    @media (max-width: 820px) {
+      .datos { grid-template-columns: minmax(0, 1fr); }
+      .lienzo3d.grande { height: 320px; }
+      .veredicto { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="cabecera">
+    <div class="izq">
+      <a class="marca" href="../">Soluciones Carabanchel</a>
+      <h1 class="titulo-app">Revisa STL</h1>
+    </div>
+    <nav><a href="../">Herramientas</a><a href="#como-se-revisa">Cómo se revisa</a></nav>
+  </header>
+
+  <main>
+    <div class="marco-app">
+      <section class="zona entrada">
+        <div class="zona-cab"><span>1 · Tu pieza</span><span>STL</span></div>
+        <form class="panel" id="formulario" autocomplete="off" aria-label="Archivo y opciones">
+          <fieldset>
+            <legend>Archivo</legend>
+            <label class="soltar" id="soltar">
+              <input type="file" id="archivo" accept=".stl,model/stl">
+              Elige tu STL
+              <span class="archivo" id="nombreArchivo">o arrástralo aquí. No sale de tu ordenador.</span>
+            </label>
+            <div class="ejemplos" id="ejemplos">Probar con:
+              <button type="button" data-ejemplo="jarron.stl">jarrón</button>
+              <button type="button" data-ejemplo="lampara.stl">lámpara</button>
+              <button type="button" data-ejemplo="jarron-abierto.stl">jarrón con un agujero</button>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Unidades del archivo</legend>
+            <div class="opciones" role="radiogroup" aria-label="Unidades del archivo">
+              <label><input type="radio" name="unidad" value="mm" checked> mm</label>
+              <label><input type="radio" name="unidad" value="cm"> cm</label>
+              <label><input type="radio" name="unidad" value="m"> m</label>
+              <label><input type="radio" name="unidad" value="pulg"> pulg.</label>
+            </div>
+            <p class="ayuda">El STL no guarda las unidades. Si las medidas salen absurdas, prueba con otra.</p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Impresión</legend>
+            <select name="material" aria-label="Material">
+              <optgroup label="Filamento · Bambu Lab">
+                <option value="pla" selected>PLA</option>
+                <option value="petg">PETG</option>
+                <option value="tpu">TPU (flexible)</option>
+              </optgroup>
+              <optgroup label="Resina · UniFormation GKtwo">
+                <option value="resina">Resina gris</option>
+              </optgroup>
+              <optgroup label="Arcilla · JetClay mini">
+                <option value="arcilla">Arcilla (siempre en modo vaso)</option>
+              </optgroup>
+            </select>
+            <label class="check separado"><input type="checkbox" name="vaso" id="vaso"> Imprimir en modo vaso</label>
+            <p class="ayuda" id="ayudaVaso">Una sola pared en espiral, sin tapa, sin relleno y sin soportes. Envía el cuerpo cerrado: el modo vaso lo activamos en el taller.</p>
+          </fieldset>
+        </form>
+        <div class="resumen" id="resumen"></div>
+      </section>
+
+      <section class="zona salida" id="salida" aria-live="polite">
+        <div class="zona-cab"><span>2 · Revisión</span><span>tal como llega la pieza</span></div>
+        <div class="visor">
+          <div class="veredicto" id="veredicto" hidden></div>
+          <ul class="mensajes" id="mensajes"></ul>
+          <div class="lienzo3d grande" id="vista3d">
+            <label class="vacio" id="vacio" for="archivo">Elige o suelta aquí tu STL<span>La pieza aparecerá en 3D con los problemas marcados en color.</span></label>
+            <div class="botones3d" hidden id="botones3d"><button class="boton secundario mini" type="button" id="encuadrar">Encuadrar</button></div>
+          </div>
+          <div class="datos" id="datos" hidden>
+            <div>
+              <h3>¿Dónde cabe?</h3>
+              <table class="tabla" id="maquinas"></table>
+            </div>
+            <div>
+              <h3>Material y tiempo</h3>
+              <table class="tabla estimacion" id="estimacion"></table>
+            </div>
+          </div>
+        </div>
+        <div class="leyenda-3d" id="leyenda" hidden></div>
+      </section>
+    </div>
+
+    <div class="envoltorio detalles">
+      <details class="notas" id="como-se-revisa">
+        <summary>Cómo se revisa</summary>
+        <ul>
+          <li><b>Malla cerrada</b>: cada arista tiene que ser de exactamente dos caras. Si hay agujeros, se dibujan en azul en el 3D.</li>
+          <li><b>Peso</b>: por encima de 300.000 caras avisa y por encima de 1.000.000 no se acepta. Los modelos escaneados o hechos con IA suelen pasarse.</li>
+          <li><b>Dónde cabe</b>: se mide la pieza tal como viene orientada (girarla sobre la cama sí vale). Impresoras: Bambu Lab H2S 340 × 320 × 340 mm, P1S y P2S 256 × 256 × 256 mm, UniFormation GKtwo 228 × 128 × 245 mm y JetClay mini Ø300 × 400 mm, que solo imprime en modo vaso.</li>
+          <li><b>Paredes finas</b>: desde cada cara se mide la distancia hasta la cara de enfrente. Con la boquilla de 0,4 mm, por debajo de 0,8 mm la pared queda frágil (naranja, hará falta la de 0,2) y por debajo de 0,4 mm no sale (morado).</li>
+          <li><b>Soportes</b>: las caras que miran hacia abajo con más de 45° desde la vertical y no tocan la cama se marcan en rojo. Los soportes no entran en la horquilla de material; se calculan aparte, de forma aproximada, según lo que hay debajo de cada zona.</li>
+          <li><b>Modo vaso</b>: se corta la pieza en capas y cada una tiene que ser un solo contorno. Tampoco puede tener voladizos (no admite soportes) y necesita una base plana. La tapa se imprime abierta y lo modelado por dentro no sale.</li>
+          <li><b>Material y tiempo</b>: es una horquilla orientativa, de relleno ligero (15 %) a pesado (50 %). El tiempo real lo da el laminador, que depende de cómo se prepare la impresión.</li>
+        </ul>
+      </details>
+    </div>
+  </main>
+
+  <footer class="envoltorio pie">
+    Soluciones Carabanchel · Proyecto libre con licencia MIT ·
+    <a href="https://github.com/soluciones-carabanchel/soluciones-carabanchel.github.io">GitHub</a>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
