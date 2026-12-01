@@ -152,7 +152,7 @@ h3 { font-size: 24px; }
 .lienzo3d .abrir3d:hover { background: var(--acento); }
 .visor3d-aviso { padding: 12px; margin: 0; font-size: 13px; }
 
-.barra-descargas { display: flex; align-items: stretch; border-top: var(--raya); background: var(--papel); }
+.barra-descargas { display: flex; align-items: stretch; border-top: var(--raya); background: var(--papel); position: sticky; bottom: 0; z-index: 5; } /* siempre a la vista, aunque el plano sea largo */
 .barra-descargas .boton { border: 0; border-right: var(--raya); padding: 12px 28px; font-size: 24px; }
 .barra-descargas .leyenda { margin: 0; padding: 0 16px; align-items: center; }
 
