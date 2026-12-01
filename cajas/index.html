@@ -113,20 +113,23 @@
 
           <fieldset>
             <legend>Máquina</legend>
+            <!-- Cerrado solo se ve el nombre; los detalles (.detalle) salen al abrir la lista. -->
             <select name="maquina" aria-label="Máquina láser">
-              <option value="trotec" selected>Trotec Speedy 100 · 600 × 300 mm · grosor hasta 5 mm</option>
-              <option value="widlaser">Widlaser 900 · hasta 1300 × 900 mm · grosor hasta 10 mm</option>
-              <option value="otra">Otra medida: retal o material propio…</option>
+              <button><selectedcontent></selectedcontent></button>
+              <option value="trotec" selected><span>Trotec Speedy 100</span><span class="detalle"> · 600 × 300 mm · grosor hasta 5 mm</span></option>
+              <option value="widlaser"><span>Widlaser 900</span><span class="detalle"> · hasta 1300 × 900 mm · grosor hasta 10 mm</span></option>
+              <option value="otra"><span>Otra medida</span><span class="detalle">: retal o material propio…</span></option>
             </select>
             <label class="separado" id="campoFormato">Plancha que se compra <select name="formato" id="formato" aria-label="Plancha que se compra"></select></label>
-            <label class="separado">Separación entre piezas <span class="unidad"><input type="number" name="separacion" value="3" min="0" max="20" step="0.5" inputmode="decimal"></span></label>
             <div class="campos dos separado" id="plancha" hidden>
               <label>Ancho plancha <span class="unidad"><input type="number" name="planchaAncho" value="600" min="50" step="1" inputmode="decimal"></span></label>
               <label>Alto plancha <span class="unidad"><input type="number" name="planchaAlto" value="400" min="50" step="1" inputmode="decimal"></span></label>
             </div>
-            <label class="separado">Kerf (grosor del corte) <span class="unidad"><input type="number" name="kerf" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span>
-              <small>Se compensa para que las piezas salgan a medida y las pestañas ajusten. Si quedan flojas, súbelo; si no entran, bájalo.</small>
-            </label>
+            <div class="campos dos separado">
+              <label>Separación <span class="unidad"><input type="number" name="separacion" value="3" min="0" max="20" step="0.5" inputmode="decimal"></span></label>
+              <label>Kerf <span class="unidad"><input type="number" name="kerf" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span></label>
+            </div>
+            <small class="nota-campo">Separación: espacio entre piezas en la plancha. Kerf: el grosor del corte; se compensa para que las piezas salgan a medida. Si las pestañas quedan flojas, súbelo; si no entran, bájalo.</small>
           </fieldset>
         </form>
         <div class="resumen" id="resumen"></div>
