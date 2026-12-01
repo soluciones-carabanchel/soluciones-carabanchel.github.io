@@ -15,17 +15,28 @@ function leer() {
   const maquina = f.get('maquina');
   const plancha = MAQUINAS[maquina] ?? { nombre: 'Plancha', ancho: v('planchaAncho'), alto: v('planchaAlto') };
   const material = MATERIALES.find((m) => m.id === f.get('material')) ?? null;
+  // Las piezas se calculan siempre con las medidas exteriores. Con «interiores», lo
+  // escrito es el hueco útil y se le suma el grosor de las paredes (y de la tapa).
+  const interiores = f.get('modoMedidas') === 'interiores';
+  const tapa = f.get('tapa') === 'si';
+  const [ancho, fondo, alto] = interiores
+    ? exteriorDe(v('ancho'), v('fondo'), v('alto'), v('grosor'), tapa)
+    : [v('ancho'), v('fondo'), v('alto')];
   return {
     material, formato: f.get('formato') ?? 'auto',
-    ancho: v('ancho'), fondo: v('fondo'), alto: v('alto'),
+    ancho, fondo, alto, interiores,
     grosor: v('grosor'), pestana: v('pestana'), kerf: v('kerf') || 0,
     pestanaExacta: f.get('modoPestana') === 'exacta',
     separacion: Math.max(0, v('separacion') || 0),
-    tapa: f.get('tapa') === 'si',
+    tapa,
     etiquetas: f.get('etiquetas') === 'on', rotulos,
     maquina, plancha,
   };
 }
+
+/** Medidas exteriores a partir del hueco interior, y al revés. */
+const exteriorDe = (a, f, h, t, tapa) => [a + 2 * t, f + 2 * t, h + (tapa ? 2 : 1) * t];
+const interiorDe = (a, f, h, t, tapa) => [a - 2 * t, f - 2 * t, h - (tapa ? 2 : 1) * t];
 
 let archivos = []; // un {nombre, svg, dxf} por plancha
 // Textos cambiados en el plano: { [nombre de pieza]: { texto, tam } }. Sin entrada: el nombre, tamaño automático.
@@ -124,6 +135,16 @@ function limitarMaquinas() {
 function actualizar() {
   const cambioMaquina = limitarMaquinas();
   const cfg = leer();
+  const queMedidas = cfg.interiores ? 'interiores' : 'exteriores';
+  $('nombreMedidas').textContent = `Medidas ${queMedidas}`;
+  $('cabMedidas').textContent = `medidas ${queMedidas}`;
+  $('botonMedidas').setAttribute('aria-pressed', String(cfg.interiores));
+  const otraMedida = `Cambiar a medidas ${cfg.interiores ? 'exteriores' : 'interiores'}`;
+  $('botonMedidas').title = otraMedida;
+  $('botonMedidas').setAttribute('aria-label', otraMedida);
+  $('notaMedidas').textContent = cfg.interiores
+    ? `Hueco útil dentro de la caja. Por fuera mide ${fmt(cfg.ancho)} × ${fmt(cfg.fondo)} × ${fmt(cfg.alto)} mm.`
+    : 'Medidas de la caja por fuera, con el grosor de las paredes incluido.';
   $('nombrePestana').textContent = cfg.pestanaExacta ? 'Pestaña exacta' : 'Pestaña aprox.';
   $('botonPestana').setAttribute('aria-pressed', String(cfg.pestanaExacta));
   const otro = cfg.pestanaExacta ? 'Cambiar a pestaña aproximada' : 'Cambiar a pestaña exacta';
@@ -466,6 +487,18 @@ document.addEventListener('pointerdown', (e) => {
 window.addEventListener('resize', () => { if (editando) colocarEditor(); });
 prepararUnidades(editor);
 // Botón junto al nombre del campo: alterna pestaña aproximada / exacta.
+// Botón junto a «Medidas»: alterna exteriores / interiores. Los campos se pasan a la
+// otra forma de medir para que la caja no cambie.
+$('botonMedidas').addEventListener('click', () => {
+  const modo = form.elements.modoMedidas;
+  const cfg = leer();
+  const nuevas = modo.value === 'interiores'
+    ? [cfg.ancho, cfg.fondo, cfg.alto]
+    : interiorDe(cfg.ancho, cfg.fondo, cfg.alto, cfg.grosor, cfg.tapa);
+  modo.value = modo.value === 'interiores' ? 'exteriores' : 'interiores';
+  ['ancho', 'fondo', 'alto'].forEach((k, i) => { form.elements[k].value = Number(nuevas[i].toFixed(2)); });
+  actualizar();
+});
 $('botonPestana').addEventListener('click', () => {
   const modo = form.elements.modoPestana;
   modo.value = modo.value === 'exacta' ? 'orientativa' : 'exacta';
