@@ -206,7 +206,9 @@ h3 { font-size: 24px; }
   .panel select:open::picker-icon { rotate: 180deg; }
   .panel select::picker(select) {
     border: var(--raya); border-radius: 0; padding: 0; margin: 3px 0; box-shadow: none; background: var(--papel); color: var(--tinta);
-    max-height: min(60vh, 420px);
+    /* Siempre hacia abajo, aunque quede poco sitio: la lista se acorta y se desplaza. */
+    position-area: block-end span-inline-end; position-try-fallbacks: none;
+    max-height: min(420px, calc(100% - 6px));
   }
   .panel select option { padding: 7px 10px; gap: 0; font: 500 15px var(--texto); text-transform: none; background: var(--papel); color: var(--tinta); }
   .panel select option:checked { background: var(--papel); font-weight: 700; }

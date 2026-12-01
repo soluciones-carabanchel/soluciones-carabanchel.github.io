@@ -476,3 +476,12 @@ $('material').addEventListener('change', aplicarMaterial);
 form.addEventListener('input', actualizar);
 form.addEventListener('change', actualizar);
 actualizar();
+
+// Los desplegables se abren siempre hacia abajo (ver estilos.css). Si queda poco
+// sitio debajo, antes de abrirlos se sube la página lo justo para que quepa la lista.
+for (const sel of form.querySelectorAll('select')) {
+  sel.addEventListener('pointerdown', () => {
+    const falta = sel.getBoundingClientRect().bottom + 260 - innerHeight;
+    if (falta > 0) window.scrollBy({ top: falta, behavior: 'instant' });
+  });
+}
