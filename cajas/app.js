@@ -3,7 +3,7 @@ import { colocar } from './nesting.js';
 import { construirDibujo, aSVG, aDXF } from './exportar.js';
 import { prepararUnidades } from '../comun/unidades.js';
 import { prepararVentana } from '../comun/ventana.js';
-import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros } from '../comun/materiales.js';
+import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros, aspectoDe } from '../comun/materiales.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('formulario');
@@ -32,6 +32,8 @@ let archivos = []; // un {nombre, svg, dxf} por plancha
 const rotulos = {};
 let dibujos = []; // el dibujo de cada plancha, para saber dónde está cada pieza en el plano
 let ultimaCfg = null;
+/** Piezas de la caja montada para el visor, con el aspecto del material elegido. */
+const piezas3D = (cfg) => ensamblarCaja(cfg).map((p) => ({ ...p, acabado: aspectoDe(cfg.material) }));
 let visor = null; // se crea la primera vez que se abre la vista 3D
 
 // ---- Material y coste ----
@@ -148,13 +150,12 @@ function actualizar() {
     tabla.innerHTML = '';
     boton.disabled = true;
     $('descargarDXF').disabled = true;
-    $('compartir').disabled = true;
     return;
   }
 
   const piezas = piezasCaja(cfg);
   ultimaCfg = cfg;
-  if (visor) visor.mostrar(ensamblarCaja(cfg), { encuadrar: false });
+  if (visor) visor.mostrar(piezas3D(cfg), { encuadrar: false });
   // Plancha sobre la que se colocan las piezas y lo que cuesta.
   rellenarFormatos(cfg);
   notaMaterial(cfg);
@@ -253,7 +254,6 @@ function actualizar() {
   marcarPiezas(cfg.etiquetas);
   boton.disabled = !n;
   $('descargarDXF').disabled = !n;
-  $('compartir').disabled = !n;
 
   const pest = (L) => {
     const r = reparto(L, cfg.pestana, cfg.pestanaExacta);
@@ -290,59 +290,6 @@ function descargarTodo(formato, tipo) {
 $('descargar').addEventListener('click', () => descargarTodo('svg', 'image/svg+xml'));
 $('descargarDXF').addEventListener('click', () => descargarTodo('dxf', 'application/dxf'));
 
-// Enviar.
-// - En el móvil: menú de compartir del sistema (correo, WhatsApp…) con los archivos
-//   adjuntos. Algunos sistemas no aceptan DXF al compartir: entonces va solo el SVG.
-// - En el ordenador (o si no se puede compartir): se descargan los archivos y se
-//   ofrece abrir un correo nuevo en Gmail, en Outlook o en el programa de correo,
-//   con asunto y texto puestos; los archivos se adjuntan a mano desde Descargas.
-//   (En Windows sin programa de correo, un enlace mailto: solo ofrece abrir navegadores.)
-function archivosParaEnviar(formatos) {
-  return archivos.flatMap((a) => formatos.map((f) => new File([a[f]], `${a.nombre}.${f}`,
-    { type: f === 'svg' ? 'image/svg+xml' : 'application/dxf' })));
-}
-
-function datosCorreo() {
-  const titulo = archivos[0].nombre.replace(/_plancha\d+de\d+$/, '');
-  const texto = `Archivos para corte láser de ${titulo} (${archivos.length} ${archivos.length === 1 ? 'plancha' : 'planchas'}), hechos con Soluciones Carabanchel.`;
-  const cuerpo = `${texto}\n\nAdjunta los archivos que se acaban de descargar (están en la carpeta Descargas):\n` +
-    archivos.flatMap((a) => [`- ${a.nombre}.svg`, `- ${a.nombre}.dxf`]).join('\n');
-  return { titulo, texto, cuerpo };
-}
-
-const esMovil = () => matchMedia('(pointer: coarse)').matches;
-
-async function enviar() {
-  if (!archivos.length) return;
-  const { titulo, texto, cuerpo } = datosCorreo();
-  if (esMovil()) {
-    for (const formatos of [['svg', 'dxf'], ['svg']]) {
-      const files = archivosParaEnviar(formatos);
-      if (!navigator.canShare?.({ files })) continue;
-      try {
-        await navigator.share({ files, title: titulo, text: texto });
-        return;
-      } catch (e) {
-        if (e.name === 'AbortError') return; // la persona cerró el menú
-        console.error(e); // p. ej. la página no tiene permiso para compartir: se sigue con el plan B
-        break;
-      }
-    }
-  }
-  descargarTodo('svg', 'image/svg+xml');
-  setTimeout(() => descargarTodo('dxf', 'application/dxf'), archivos.length * 400);
-  const su = encodeURIComponent(titulo);
-  const body = encodeURIComponent(cuerpo);
-  $('correoGmail').href = `https://mail.google.com/mail/?view=cm&fs=1&su=${su}&body=${body}`;
-  $('correoOutlook').href = `https://outlook.office.com/mail/deeplink/compose?subject=${su}&body=${body}`;
-  $('correoPrograma').href = `mailto:?subject=${su}&body=${body}`;
-  $('panelEnvio').hidden = false;
-}
-$('cerrarEnvio').addEventListener('click', () => { $('panelEnvio').hidden = true; });
-for (const id of ['correoGmail', 'correoOutlook', 'correoPrograma']) {
-  $(id).addEventListener('click', () => { $('panelEnvio').hidden = true; });
-}
-$('compartir').addEventListener('click', enviar);
 
 // Vista 3D en la ventanita: three.js solo se descarga si alguien la abre.
 let cargando = null;
@@ -360,7 +307,7 @@ function abrir3D() {
       return;
     }
     if (ultimaCfg) {
-      visor.mostrar(ensamblarCaja(ultimaCfg), { encuadrar: true });
+      visor.mostrar(piezas3D(ultimaCfg), { encuadrar: true });
       visor.despiece($('despiece').value);
     }
   })();
@@ -531,3 +478,12 @@ $('material').addEventListener('change', aplicarMaterial);
 form.addEventListener('input', actualizar);
 form.addEventListener('change', actualizar);
 actualizar();
+
+// Los desplegables se abren siempre hacia abajo (ver estilos.css). Si queda poco
+// sitio debajo, antes de abrirlos se sube la página lo justo para que quepa la lista.
+for (const sel of form.querySelectorAll('select')) {
+  sel.addEventListener('pointerdown', () => {
+    const falta = sel.getBoundingClientRect().bottom + 260 - innerHeight;
+    if (falta > 0) window.scrollBy({ top: falta, behavior: 'instant' });
+  });
+}

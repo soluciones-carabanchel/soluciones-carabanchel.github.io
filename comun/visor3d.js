@@ -17,6 +17,7 @@
 //       v: [0, 0, 1],                   // hacia dónde apunta el eje y de la pieza
 //     },                                // el grosor crece en el sentido u × v
 //     color: '#c9a77c',                 // opcional
+//     acabado: 'mdf',                   // opcional, en lugar de color: ver acabados.js
 //   }
 //
 // Uso:
@@ -33,6 +34,8 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { materialesAcabado, necesitaEntorno } from './acabados.js';
 
 const COLOR_MATERIAL = '#c9a77c'; // DM crudo
 const COLOR_ARISTA = '#3b2c1e';
@@ -100,6 +103,18 @@ export function crearVisor(contenedor, opciones = {}) {
     return materiales.get(color);
   };
 
+  // Entorno de reflejos (una sala generada por código), solo si algún acabado lo pide.
+  let entorno = null;
+  function usarEntorno(si) {
+    if (si && !entorno) {
+      const pm = new THREE.PMREMGenerator(renderer);
+      entorno = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      pm.dispose();
+    }
+    escena.environment = si ? entorno : null;
+    escena.environmentIntensity = 0.7;
+  }
+
   let objetos = []; // { obj, base: Vector3, dir: Vector3 }
   let escalaDespiece = 0;
   let factorDespiece = 0;
@@ -136,7 +151,7 @@ export function crearVisor(contenedor, opciones = {}) {
     for (const { obj } of objetos) {
       obj.traverse((o) => {
         o.geometry?.dispose();
-        if (o.userData.materialPropio) o.material.dispose();
+        if (o.userData.materialPropio) [].concat(o.material).forEach((m) => m.dispose());
       });
       grupo.remove(obj);
     }
@@ -146,16 +161,45 @@ export function crearVisor(contenedor, opciones = {}) {
   /** Sustituye lo que se ve por estas piezas. encuadrar: true recoloca la cámara. */
   function mostrar(piezas, { encuadrar: recolocar = true } = {}) {
     limpiar();
+    usarEntorno(piezas.some((p) => necesitaEntorno(p.acabado)));
     for (const p of piezas) {
-      const obj = crearPieza(p, material(p.color ?? COLOR_MATERIAL), aristas ? matArista : null);
+      let obj;
+      if (p.acabado) {
+        const a = materialesAcabado(p.acabado, p.grosor);
+        obj = crearPieza(p, [a.cara, a.canto, a.cara], aristas ? new THREE.LineBasicMaterial({ color: a.arista }) : null);
+        obj.userData.acabado = a;
+        obj.traverse((o) => { if (o.material) o.userData.materialPropio = true; });
+      } else {
+        obj = crearPieza(p, material(p.color ?? COLOR_MATERIAL), aristas ? matArista : null);
+      }
       grupo.add(obj);
       objetos.push({ obj, n: normalDe(p.colocacion) });
     }
     prepararDespiece();
+    caraInterior();
     if (suelo) ponerSuelo();
     if (recolocar) encuadrar();
     aplicarDespiece();
     pendiente = true;
+  }
+
+  /**
+   * En acabados con dos caras distintas (espejo: brillo fuera, blanco dentro), pone
+   * la interior en la cara de cada pieza que mira hacia el centro del conjunto.
+   */
+  function caraInterior() {
+    const total = new THREE.Box3();
+    objetos.forEach(({ obj }) => total.expandByObject(obj));
+    const centro = total.getCenter(new THREE.Vector3());
+    for (const { obj, n } of objetos) {
+      const a = obj.userData.acabado;
+      if (!a?.caraInterior) continue;
+      const malla = obj.children[0];
+      const c = new THREE.Box3().setFromObject(malla).getCenter(new THREE.Vector3());
+      // Material 0: cara de abajo (z = 0 de la pieza); 2: cara de arriba (sentido n).
+      const arribaFuera = n.dot(c.sub(centro)) >= 0;
+      malla.material = arribaFuera ? [a.caraInterior, a.canto, a.cara] : [a.cara, a.canto, a.caraInterior];
+    }
   }
 
   /**
@@ -172,6 +216,7 @@ export function crearVisor(contenedor, opciones = {}) {
     lineasEncima = true, colorInterior = null },
     { encuadrar: recolocar = true } = {}) {
     limpiar();
+    usarEntorno(false);
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(posiciones, 3));
     const nT = posiciones.length / 9;
@@ -298,6 +343,7 @@ export function crearVisor(contenedor, opciones = {}) {
     materiales.forEach((m) => m.dispose());
     matArista.dispose();
     if (rejilla) { rejilla.geometry.dispose(); rejilla.material.dispose(); }
+    entorno?.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   }
@@ -316,11 +362,84 @@ function normalDe(colocacion) {
   return new THREE.Vector3().crossVectors(u, v).normalize();
 }
 
+/**
+ * ExtrudeGeometry pone las dos caras de la plancha en el mismo grupo (material 0) y
+ * los cantos en el 1. Aquí la cara de arriba (z = grosor) pasa al grupo 2, para
+ * poder darle otro material. Con un solo material no cambia nada.
+ */
+function separarCaras(geom, grosor) {
+  const caras = geom.groups.find((g) => g.materialIndex === 0);
+  const z = geom.attributes.position;
+  if (!caras || geom.index) return;
+  const arriba = (t) => z.getZ(t * 3) > grosor / 2;
+  const n = caras.count / 3;
+  // Abajo van primero y arriba después; se busca dónde empieza arriba.
+  let k = 0;
+  while (k < n && !arriba(caras.start / 3 + k)) k++;
+  if (k === 0 || k === n) return;
+  const resto = geom.groups.filter((g) => g !== caras);
+  geom.clearGroups();
+  geom.addGroup(caras.start, k * 3, 0);
+  geom.addGroup(caras.start + k * 3, caras.count - k * 3, 2);
+  for (const g of resto) geom.addGroup(g.start, g.count, g.materialIndex);
+}
+
 /** Construye la malla de una pieza: el contorno extruido a su grosor y colocado. */
+/**
+ * Quita de un contorno los puntos repetidos y los que quedan en medio de un tramo
+ * recto. Si se dejan, la triangulación crea triángulos sin área cuya normal sale
+ * mal, y al sacar las aristas aparecían líneas que cruzan la cara.
+ */
+function limpiarContorno(puntos, tol = 1e-6) {
+  let pts = puntos.filter(([x, y], i) => {
+    const [px, py] = puntos[(i + puntos.length - 1) % puntos.length];
+    return Math.hypot(x - px, y - py) > tol;
+  });
+  let cambiado = true;
+  while (cambiado && pts.length > 3) {
+    cambiado = false;
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[(i + pts.length - 1) % pts.length];
+      const [bx, by] = pts[i];
+      const [cx, cy] = pts[(i + 1) % pts.length];
+      const cruz = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+      const largo = Math.hypot(bx - ax, by - ay) * Math.hypot(cx - bx, cy - by);
+      if (Math.abs(cruz) <= tol * Math.max(1, largo)) { pts.splice(i, 1); cambiado = true; break; }
+    }
+  }
+  return pts;
+}
+
+/**
+ * Aristas de una pieza extruida: el contorno por las dos caras y una arista a lo
+ * largo del grosor en cada esquina que gira más de `angulo` grados (así las curvas
+ * no se llenan de rayas).
+ */
+function aristasExtruidas(contornos, grosor, angulo = 20) {
+  const pos = [];
+  const lim = Math.cos(angulo * Math.PI / 180);
+  for (const c of contornos) {
+    c.forEach(([x, y], i) => {
+      const [x0, y0] = c[(i + c.length - 1) % c.length];
+      const [x2, y2] = c[(i + 1) % c.length];
+      pos.push(x, y, 0, x2, y2, 0, x, y, grosor, x2, y2, grosor);
+      const a = [x - x0, y - y0], b = [x2 - x, y2 - y];
+      const cos = (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b));
+      if (cos < lim) pos.push(x, y, 0, x, y, grosor);
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+
 function crearPieza(p, mat, matArista) {
-  const forma = new THREE.Shape(p.contorno.map(([x, y]) => new THREE.Vector2(x, y)));
-  for (const a of p.agujeros ?? []) forma.holes.push(new THREE.Path(a.map(([x, y]) => new THREE.Vector2(x, y))));
+  const contorno = limpiarContorno(p.contorno);
+  const agujeros = (p.agujeros ?? []).map((a) => limpiarContorno(a));
+  const forma = new THREE.Shape(contorno.map(([x, y]) => new THREE.Vector2(x, y)));
+  for (const a of agujeros) forma.holes.push(new THREE.Path(a.map(([x, y]) => new THREE.Vector2(x, y))));
   const geom = new THREE.ExtrudeGeometry(forma, { depth: p.grosor, bevelEnabled: false, curveSegments: 24 });
+  separarCaras(geom, p.grosor);
 
   // Matriz con columnas u, v, n y el origen: lleva el plano de la pieza a su sitio.
   const c = p.colocacion ?? {};
@@ -328,13 +447,18 @@ function crearPieza(p, mat, matArista) {
   const v = new THREE.Vector3(...(c.v ?? [0, 1, 0])).normalize();
   const n = new THREE.Vector3().crossVectors(u, v).normalize();
   const o = new THREE.Vector3(...(c.origen ?? [0, 0, 0]));
-  geom.applyMatrix4(new THREE.Matrix4().makeBasis(u, v, n).setPosition(o));
+  const colocar = new THREE.Matrix4().makeBasis(u, v, n).setPosition(o);
+  geom.applyMatrix4(colocar);
 
   const malla = new THREE.Mesh(geom, mat);
   malla.name = p.nombre ?? '';
   const obj = new THREE.Group();
   obj.name = malla.name;
   obj.add(malla);
-  if (matArista) obj.add(new THREE.LineSegments(new THREE.EdgesGeometry(geom, 20), matArista));
+  if (matArista) {
+    // Aristas sacadas del contorno, no de la malla (EdgesGeometry pintaba rayas
+    // falsas por los triángulos alargados de las caras con muchas pestañas).
+    obj.add(new THREE.LineSegments(aristasExtruidas([contorno, ...agujeros], p.grosor).applyMatrix4(colocar), matArista));
+  }
   return obj;
 }

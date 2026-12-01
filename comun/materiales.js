@@ -75,3 +75,18 @@ export function materialesLaser() {
 }
 
 export const euros = (n) => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+
+/**
+ * Cómo se ve el material en el visor 3D: nombre de un acabado de comun/acabados.js.
+ * Sin material (retal o material propio) se muestra como DM.
+ */
+export function aspectoDe(material) {
+  const id = material?.id ?? '';
+  if (id.startsWith('chopo') || id.startsWith('abedul')) return 'chopo';
+  if (id.startsWith('metaHielo')) return 'metaHielo';
+  if (id.startsWith('metaBlanco')) return 'metaBlanco';
+  if (id.startsWith('metaNegro')) return 'metaNegro';
+  if (id.startsWith('metaEspejo')) return 'metaEspejo';
+  if (id.startsWith('meta')) return 'metaTransparente';
+  return 'mdf';
+}
