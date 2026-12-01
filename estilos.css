@@ -114,7 +114,9 @@ h3 { font-size: 24px; }
 }
 .ventana3d .zona-cab { background: var(--papel); padding: 4px 4px 4px 10px; font-size: 11px; }
 .ventana3d .lienzo3d { height: 300px; }
-.ventana3d.amplia { inset: 16px; width: auto; z-index: 6; } /* por encima de la barra de descargas */
+/* Ampliada ocupa el visor, pero sin pasar de una pantalla: con varias planchas el
+   plano crece hacia abajo y la ventanita se queda del alto que tendría con una. */
+.ventana3d.amplia { inset: 16px 16px auto; width: auto; height: min(calc(100% - 32px), max(420px, calc(100dvh - 160px))); z-index: 6; } /* por encima de la barra de descargas */
 .ventana3d.amplia .lienzo3d { height: auto; flex: 1 1 0; min-height: 0; overflow: hidden; }
 .ventana3d .controles3d { display: none; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-top: var(--raya); background: var(--papel); font-family: var(--mono); font-size: 12px; }
 .ventana3d.amplia .controles3d { display: flex; }
