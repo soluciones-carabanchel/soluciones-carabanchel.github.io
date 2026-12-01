@@ -17,6 +17,7 @@
 //       v: [0, 0, 1],                   // hacia dónde apunta el eje y de la pieza
 //     },                                // el grosor crece en el sentido u × v
 //     color: '#c9a77c',                 // opcional
+//     acabado: 'mdf',                   // opcional, en lugar de color: ver acabados.js
 //   }
 //
 // Uso:
@@ -33,6 +34,8 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { materialesAcabado, necesitaEntorno } from './acabados.js';
 
 const COLOR_MATERIAL = '#c9a77c'; // DM crudo
 const COLOR_ARISTA = '#3b2c1e';
@@ -100,6 +103,18 @@ export function crearVisor(contenedor, opciones = {}) {
     return materiales.get(color);
   };
 
+  // Entorno de reflejos (una sala generada por código), solo si algún acabado lo pide.
+  let entorno = null;
+  function usarEntorno(si) {
+    if (si && !entorno) {
+      const pm = new THREE.PMREMGenerator(renderer);
+      entorno = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      pm.dispose();
+    }
+    escena.environment = si ? entorno : null;
+    escena.environmentIntensity = 0.7;
+  }
+
   let objetos = []; // { obj, base: Vector3, dir: Vector3 }
   let escalaDespiece = 0;
   let factorDespiece = 0;
@@ -136,7 +151,7 @@ export function crearVisor(contenedor, opciones = {}) {
     for (const { obj } of objetos) {
       obj.traverse((o) => {
         o.geometry?.dispose();
-        if (o.userData.materialPropio) o.material.dispose();
+        if (o.userData.materialPropio) [].concat(o.material).forEach((m) => m.dispose());
       });
       grupo.remove(obj);
     }
@@ -146,8 +161,16 @@ export function crearVisor(contenedor, opciones = {}) {
   /** Sustituye lo que se ve por estas piezas. encuadrar: true recoloca la cámara. */
   function mostrar(piezas, { encuadrar: recolocar = true } = {}) {
     limpiar();
+    usarEntorno(piezas.some((p) => necesitaEntorno(p.acabado)));
     for (const p of piezas) {
-      const obj = crearPieza(p, material(p.color ?? COLOR_MATERIAL), aristas ? matArista : null);
+      let obj;
+      if (p.acabado) {
+        const a = materialesAcabado(p.acabado, p.grosor);
+        obj = crearPieza(p, [a.cara, a.canto], aristas ? new THREE.LineBasicMaterial({ color: a.arista }) : null);
+        obj.traverse((o) => { if (o.material) o.userData.materialPropio = true; });
+      } else {
+        obj = crearPieza(p, material(p.color ?? COLOR_MATERIAL), aristas ? matArista : null);
+      }
       grupo.add(obj);
       objetos.push({ obj, n: normalDe(p.colocacion) });
     }
@@ -172,6 +195,7 @@ export function crearVisor(contenedor, opciones = {}) {
     lineasEncima = true, colorInterior = null },
     { encuadrar: recolocar = true } = {}) {
     limpiar();
+    usarEntorno(false);
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(posiciones, 3));
     const nT = posiciones.length / 9;
@@ -298,6 +322,7 @@ export function crearVisor(contenedor, opciones = {}) {
     materiales.forEach((m) => m.dispose());
     matArista.dispose();
     if (rejilla) { rejilla.geometry.dispose(); rejilla.material.dispose(); }
+    entorno?.dispose();
     renderer.dispose();
     renderer.domElement.remove();
   }

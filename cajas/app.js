@@ -3,7 +3,7 @@ import { colocar } from './nesting.js';
 import { construirDibujo, aSVG, aDXF } from './exportar.js';
 import { prepararUnidades } from '../comun/unidades.js';
 import { prepararVentana } from '../comun/ventana.js';
-import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros } from '../comun/materiales.js';
+import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros, aspectoDe } from '../comun/materiales.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('formulario');
@@ -32,6 +32,8 @@ let archivos = []; // un {nombre, svg, dxf} por plancha
 const rotulos = {};
 let dibujos = []; // el dibujo de cada plancha, para saber dónde está cada pieza en el plano
 let ultimaCfg = null;
+/** Piezas de la caja montada para el visor, con el aspecto del material elegido. */
+const piezas3D = (cfg) => ensamblarCaja(cfg).map((p) => ({ ...p, acabado: aspectoDe(cfg.material) }));
 let visor = null; // se crea la primera vez que se abre la vista 3D
 
 // ---- Material y coste ----
@@ -153,7 +155,7 @@ function actualizar() {
 
   const piezas = piezasCaja(cfg);
   ultimaCfg = cfg;
-  if (visor) visor.mostrar(ensamblarCaja(cfg), { encuadrar: false });
+  if (visor) visor.mostrar(piezas3D(cfg), { encuadrar: false });
   // Plancha sobre la que se colocan las piezas y lo que cuesta.
   rellenarFormatos(cfg);
   notaMaterial(cfg);
@@ -305,7 +307,7 @@ function abrir3D() {
       return;
     }
     if (ultimaCfg) {
-      visor.mostrar(ensamblarCaja(ultimaCfg), { encuadrar: true });
+      visor.mostrar(piezas3D(ultimaCfg), { encuadrar: true });
       visor.despiece($('despiece').value);
     }
   })();

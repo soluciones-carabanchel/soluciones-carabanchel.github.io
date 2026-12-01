@@ -48,8 +48,13 @@ Prueba: [`prueba-visor3d.html`](https://soluciones-carabanchel.github.io/comun/p
        v: [0, 0, 1],                   // hacia dónde apunta el eje y de la pieza
      },                                // el grosor crece en el sentido u × v
      color: '#c9a77c',                 // opcional (por defecto, DM)
+     acabado: 'mdf',                   // opcional, en lugar de color (ver abajo)
    }
    ```
+
+### Acabados (`acabados.js`)
+
+Con `acabado` la pieza se ve como el material real, hecho solo con código (sin imágenes): `mdf` (grano fino, cantos tostados por el láser), `chopo` (veta y capas en el canto), `metaTransparente`, `metaHielo`, `metaBlanco`, `metaNegro` y `metaEspejo`. Los metacrilatos usan un entorno de reflejos generado por código (`RoomEnvironment` de three.js). `aspectoDe(material)` de `materiales.js` da el acabado de cada material del FabLab.
 
 Unidades en milímetros y Z hacia arriba.
 
@@ -65,6 +70,7 @@ Versión **r187 (0.187.0)**, licencia MIT (`vendor/three/LICENSE`). Son los arch
 | --- | --- |
 | `three.module.js`, `three.core.js` | `build/` |
 | `addons/controls/OrbitControls.js` | `examples/jsm/controls/` |
+| `addons/environments/RoomEnvironment.js` | `examples/jsm/environments/` |
 
 Para actualizar: descarga la nueva versión (`npm pack three@X.Y.Z`), sustituye esos mismos archivos, cambia el número de versión de este README y comprueba la página de prueba. Hazlo en una PR aparte. Solo hace falta cuando una herramienta necesite algo nuevo o haya un fallo que corregir.
 
