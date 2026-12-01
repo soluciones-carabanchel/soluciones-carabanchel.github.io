@@ -25,13 +25,8 @@
     .campos > label:has(input[readonly]) input { color: var(--suave) !important; cursor: not-allowed; }
     .campos > label:has(input[readonly]) .flechas { visibility: hidden; }
     .campos > label:has(input[readonly]) #nombreGrosor::after { content: ' · fijo'; font-weight: 600; }
-    @media (min-width: 821px) { .barra-descargas { position: relative; } } /* en móvil ya es fixed */
-    .panel-envio { position: absolute; left: 0; bottom: 100%; z-index: 6; max-width: 520px; background: var(--papel); border: var(--raya); border-left: 0; padding: 10px 12px; font-size: 13px; }
-    .panel-envio p { margin: 0 0 8px; }
-    .opciones-envio { display: flex; gap: 6px; flex-wrap: wrap; }
-    .opcion-envio { font: 600 12px var(--mono); text-transform: uppercase; text-decoration: none; padding: 6px 12px; border: var(--raya); background: var(--papel); color: var(--tinta); cursor: pointer; }
-    .opcion-envio:hover { background: var(--acento); }
-    .icono-sobre { width: 0.95em; height: 0.72em; vertical-align: -0.02em; }
+    .boton-chico { font: 600 12px var(--mono); text-transform: uppercase; text-decoration: none; padding: 6px 12px; border: var(--raya); background: var(--papel); color: var(--tinta); cursor: pointer; }
+    .boton-chico:hover { background: var(--acento); }
     .nota-campo { display: block; margin-top: 4px; font-size: 12px; color: var(--suave); }
     .cab-campo { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .modo-pestana { font: 600 12px/1 var(--mono); width: 20px; height: 18px; padding: 0; border: 1.5px solid var(--tinta); background: transparent; color: var(--tinta); cursor: pointer; }
@@ -57,7 +52,7 @@
     .editor-fila .unidad:focus-within { outline: 2px solid var(--acento); outline-offset: -1px; }
     .editor-fila .unidad input { field-sizing: content; width: auto; min-width: 3ch; font: 600 16px var(--texto); border: 0; padding: 0; background: transparent; outline: 0; appearance: textfield; -moz-appearance: textfield; }
     .editor-fila .unidad input::placeholder { color: var(--suave); font-weight: 400; }
-    .editor-fila .opcion-envio { padding: 8px 10px; }
+    .editor-fila .boton-chico { padding: 8px 10px; }
     .editor-texto small { color: var(--suave); }
     .editor-fila.colocacion { align-items: flex-start; gap: 18px; }
     .editor-fila.colocacion .editor-campo { flex: none; }
@@ -147,12 +142,12 @@
             <label class="editor-campo">Texto <input type="text" id="textoPieza" maxlength="60" spellcheck="false" autocomplete="off"></label>
             <div class="editor-fila">
               <label class="editor-campo">Tamaño <span class="unidad"><input type="number" id="tamTexto" min="1" max="200" step="0.5" inputmode="decimal"></span></label>
-              <button type="button" class="opcion-envio" id="tamAuto" title="Tamaño automático, según la pieza">Auto</button>
-              <button type="button" class="opcion-envio" id="nombreOriginal" title="Volver a poner el nombre de la pieza">Nombre</button>
+              <button type="button" class="boton-chico" id="tamAuto" title="Tamaño automático, según la pieza">Auto</button>
+              <button type="button" class="boton-chico" id="nombreOriginal" title="Volver a poner el nombre de la pieza">Nombre</button>
             </div>
             <div class="editor-fila colocacion">
               <div class="editor-campo">Posición <div class="rejilla-pos" role="group" aria-label="Posición del texto en la pieza"><button type="button" data-pos="ai" aria-label="Texto arriba a la izquierda" title="Arriba a la izquierda" aria-pressed="false"></button><button type="button" data-pos="ac" aria-label="Texto arriba en el centro" title="Arriba en el centro" aria-pressed="false"></button><button type="button" data-pos="ad" aria-label="Texto arriba a la derecha" title="Arriba a la derecha" aria-pressed="false"></button><button type="button" data-pos="mi" aria-label="Texto en medio a la izquierda" title="En medio a la izquierda" aria-pressed="false"></button><button type="button" data-pos="mc" aria-label="Texto en el centro" title="En el centro" aria-pressed="false"></button><button type="button" data-pos="md" aria-label="Texto en medio a la derecha" title="En medio a la derecha" aria-pressed="false"></button><button type="button" data-pos="bi" aria-label="Texto abajo a la izquierda" title="Abajo a la izquierda" aria-pressed="false"></button><button type="button" data-pos="bc" aria-label="Texto abajo en el centro" title="Abajo en el centro" aria-pressed="false"></button><button type="button" data-pos="bd" aria-label="Texto abajo a la derecha" title="Abajo a la derecha" aria-pressed="false"></button></div></div>
-              <div class="editor-campo">Giro <button type="button" class="opcion-envio boton-giro" id="giroTexto" data-giro="0" title="Girar el texto 90° en sentido horario (la flecha indica hacia dónde se lee)">↻ <span>0°</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8H13M9.5 4.5L13 8L9.5 11.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></div>
+              <div class="editor-campo">Giro <button type="button" class="boton-chico boton-giro" id="giroTexto" data-giro="0" title="Girar el texto 90° en sentido horario (la flecha indica hacia dónde se lee)">↻ <span>0°</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8H13M9.5 4.5L13 8L9.5 11.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></div>
             </div>
             <small>La posición y el giro son respecto a la pieza montada (la base abajo). Vacía el texto para no grabar nada en esta pieza.</small>
           </div>
@@ -175,18 +170,8 @@
           </div>
         </div>
         <div class="barra-descargas">
-          <div class="panel-envio" id="panelEnvio" role="dialog" aria-label="Enviar por correo" hidden>
-            <p>Los archivos se han descargado (están en <b>Descargas</b>). Abre un correo nuevo y adjúntalos:</p>
-            <div class="opciones-envio">
-              <a class="opcion-envio" id="correoGmail" target="_blank" rel="noopener">Gmail</a>
-              <a class="opcion-envio" id="correoOutlook" target="_blank" rel="noopener">Outlook</a>
-              <a class="opcion-envio" id="correoPrograma">Programa de correo</a>
-              <button class="opcion-envio" type="button" id="cerrarEnvio" aria-label="Cerrar">✕</button>
-            </div>
-          </div>
           <button class="boton secundario" id="descargar" type="button">↓ SVG</button>
           <button class="boton secundario" id="descargarDXF" type="button">↓ DXF</button>
-          <button class="boton secundario" id="compartir" type="button" title="Enviar los archivos por correo u otra aplicación"><svg class="icono-sobre" viewBox="0 0 24 18" aria-hidden="true"><rect x="1" y="1" width="22" height="16" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M1 1l11 9 11-9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg> Enviar</button>
           <div class="leyenda" id="leyenda">
             <span><i class="capa-corte-ext"></i>Corte exterior</span>
             <span><i class="capa-grabado"></i>Grabado</span>
