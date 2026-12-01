@@ -29,6 +29,9 @@
     .boton-chico:hover { background: var(--acento); }
     .prueba-kerf { display: flex; align-items: center; gap: 8px; font-size: 14px; }
     .prueba-kerf span { flex: 1; }
+    .cab-boton { font: inherit; text-transform: inherit; border: 0; padding: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .cab-boton:hover { color: var(--acento); }
+    .barra-descargas .boton.enlace { font-size: 15px; padding: 12px 20px; margin-left: auto; border-right: 0; border-left: var(--raya); }
     .nota-campo { display: block; margin-top: 4px; font-size: 12px; color: var(--suave); }
     .cab-campo { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .modo-pestana { font: 600 12px/1 var(--mono); width: 20px; height: 18px; padding: 0; border: 1.5px solid var(--tinta); background: transparent; color: var(--tinta); cursor: pointer; }
@@ -79,7 +82,7 @@
   <main>
     <div class="marco-app">
       <section class="zona entrada">
-        <div class="zona-cab"><span>1 · Parámetros</span><span id="cabMedidas">medidas exteriores</span></div>
+        <div class="zona-cab"><span>1 · Parámetros</span><button type="button" class="cab-boton" id="deCero" title="Volver a la caja de ejemplo y olvidar la última">Empezar de cero</button></div>
         <form class="panel" id="formulario" autocomplete="off" aria-label="Parámetros">
           <fieldset>
             <legend><span class="cab-campo"><span id="nombreMedidas">Medidas exteriores</span><button type="button" class="modo-pestana" id="botonMedidas" aria-pressed="false" title="Cambiar a medidas interiores" aria-label="Cambiar a medidas interiores">⇄</button></span></legend>
@@ -185,6 +188,7 @@
         <div class="barra-descargas">
           <button class="boton secundario" id="descargar" type="button">↓ SVG</button>
           <button class="boton secundario" id="descargarDXF" type="button">↓ DXF</button>
+          <button class="boton secundario enlace" id="copiarEnlace" type="button" title="Copia un enlace que abre esta misma caja">Copiar enlace</button>
           <div class="leyenda" id="leyenda">
             <span><i class="capa-corte-ext"></i>Corte exterior</span>
             <span><i class="capa-grabado"></i>Grabado</span>

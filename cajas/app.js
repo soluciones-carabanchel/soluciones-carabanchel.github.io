@@ -136,6 +136,7 @@ function limitarMaquinas() {
 function actualizar() {
   const cambioMaquina = limitarMaquinas();
   const cfg = leer();
+  recordar();
   {
     const d = dibujoPruebaKerf(cfg);
     const ks = kerfsDePrueba(cfg.kerf).map(fmtKerf).join(' · ');
@@ -143,7 +144,6 @@ function actualizar() {
   }
   const queMedidas = cfg.interiores ? 'interiores' : 'exteriores';
   $('nombreMedidas').textContent = `Medidas ${queMedidas}`;
-  $('cabMedidas').textContent = `medidas ${queMedidas}`;
   $('botonMedidas').setAttribute('aria-pressed', String(cfg.interiores));
   const otraMedida = `Cambiar a medidas ${cfg.interiores ? 'exteriores' : 'interiores'}`;
   $('botonMedidas').title = otraMedida;
@@ -521,12 +521,81 @@ $('botonPestana').addEventListener('click', () => {
   actualizar();
 });
 
+// Guardar y compartir: la caja va en la dirección de la página (#ancho=200&material=chopo5…,
+// solo lo que cambia respecto a la caja de ejemplo) y se recuerda la última en este navegador.
+const CAMPOS = ['modoMedidas', 'ancho', 'fondo', 'alto', 'material', 'grosor', 'pestana', 'modoPestana',
+  'tapa', 'etiquetas', 'maquina', 'formato', 'planchaAncho', 'planchaAlto', 'separacion', 'kerf'];
+const MEMORIA = 'cajas:ultima';
+let porDefecto = null; // la caja de ejemplo, para no repetir en el enlace lo que no cambia
+let enlaceActual = '';
+
+function estado() {
+  const f = new FormData(form);
+  return Object.fromEntries(CAMPOS.map((k) => [k, k === 'etiquetas' ? (f.get(k) === 'on' ? 'si' : 'no') : String(f.get(k) ?? (k === 'formato' ? 'auto' : ''))]));
+}
+
+function recordar() {
+  if (!porDefecto) return;
+  const e = estado();
+  const p = new URLSearchParams();
+  for (const k of CAMPOS) if (e[k] !== porDefecto[k]) p.set(k, e[k]);
+  if (Object.keys(rotulos).length) p.set('textos', JSON.stringify(rotulos));
+  enlaceActual = p.toString();
+  const esCaja = location.hash.includes('=');
+  if (enlaceActual || esCaja) history.replaceState(null, '', enlaceActual ? `#${enlaceActual}` : location.pathname + location.search);
+  try { localStorage.setItem(MEMORIA, enlaceActual); } catch { /* sin memoria: no pasa nada */ }
+}
+
+/** Pone en el formulario una caja guardada (enlace o memoria). */
+function cargar(texto) {
+  const p = new URLSearchParams(texto);
+  const el = form.elements;
+  if (p.has('material') && [...el.material.options].some((o) => o.value === p.get('material'))) {
+    el.material.value = p.get('material');
+    aplicarMaterial();
+  }
+  for (const k of CAMPOS) {
+    if (!p.has(k) || k === 'material' || k === 'formato') continue;
+    if (k === 'etiquetas') el.etiquetas.checked = p.get(k) === 'si';
+    else el[k].value = p.get(k);
+  }
+  try { Object.assign(rotulos, JSON.parse(p.get('textos') ?? '{}')); } catch { /* textos estropeados: se ignoran */ }
+  actualizar(); // rellena las planchas que se pueden comprar antes de elegir una
+  if (p.has('formato') && [...el.formato.options].some((o) => o.value === p.get('formato'))) el.formato.value = p.get('formato');
+}
+
 rellenarMateriales();
 aplicarMaterial();
+porDefecto = estado();
+{
+  let guardada = location.hash.includes('=') ? location.hash.slice(1) : '';
+  if (!guardada) try { guardada = localStorage.getItem(MEMORIA) ?? ''; } catch { /* sin memoria */ }
+  if (guardada) cargar(guardada);
+}
 $('material').addEventListener('change', aplicarMaterial);
 form.addEventListener('input', actualizar);
 form.addEventListener('change', actualizar);
 actualizar();
+// Si se pega otro enlace de caja con la página abierta, se carga esa caja.
+window.addEventListener('hashchange', () => {
+  if (location.hash.includes('=') && location.hash.slice(1) !== enlaceActual) location.reload();
+});
+
+$('copiarEnlace').addEventListener('click', async () => {
+  const b = $('copiarEnlace');
+  try {
+    await navigator.clipboard.writeText(location.origin + location.pathname + (enlaceActual ? `#${enlaceActual}` : ''));
+    b.textContent = 'Copiado ✓';
+  } catch {
+    b.textContent = 'Cópialo de la barra de direcciones';
+  }
+  setTimeout(() => { b.textContent = 'Copiar enlace'; }, 2000);
+});
+$('deCero').addEventListener('click', () => {
+  try { localStorage.removeItem(MEMORIA); } catch { /* sin memoria */ }
+  history.replaceState(null, '', location.pathname + location.search);
+  location.reload();
+});
 
 // Los desplegables se abren siempre hacia abajo (ver estilos.css). Si queda poco
 // sitio debajo, antes de abrirlos se sube la página lo justo para que quepa la lista.
