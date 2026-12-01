@@ -166,7 +166,8 @@ export function crearVisor(contenedor, opciones = {}) {
       let obj;
       if (p.acabado) {
         const a = materialesAcabado(p.acabado, p.grosor);
-        obj = crearPieza(p, [a.cara, a.canto], aristas ? new THREE.LineBasicMaterial({ color: a.arista }) : null);
+        obj = crearPieza(p, [a.cara, a.canto, a.cara], aristas ? new THREE.LineBasicMaterial({ color: a.arista }) : null);
+        obj.userData.acabado = a;
         obj.traverse((o) => { if (o.material) o.userData.materialPropio = true; });
       } else {
         obj = crearPieza(p, material(p.color ?? COLOR_MATERIAL), aristas ? matArista : null);
@@ -175,10 +176,30 @@ export function crearVisor(contenedor, opciones = {}) {
       objetos.push({ obj, n: normalDe(p.colocacion) });
     }
     prepararDespiece();
+    caraInterior();
     if (suelo) ponerSuelo();
     if (recolocar) encuadrar();
     aplicarDespiece();
     pendiente = true;
+  }
+
+  /**
+   * En acabados con dos caras distintas (espejo: brillo fuera, blanco dentro), pone
+   * la interior en la cara de cada pieza que mira hacia el centro del conjunto.
+   */
+  function caraInterior() {
+    const total = new THREE.Box3();
+    objetos.forEach(({ obj }) => total.expandByObject(obj));
+    const centro = total.getCenter(new THREE.Vector3());
+    for (const { obj, n } of objetos) {
+      const a = obj.userData.acabado;
+      if (!a?.caraInterior) continue;
+      const malla = obj.children[0];
+      const c = new THREE.Box3().setFromObject(malla).getCenter(new THREE.Vector3());
+      // Material 0: cara de abajo (z = 0 de la pieza); 2: cara de arriba (sentido n).
+      const arribaFuera = n.dot(c.sub(centro)) >= 0;
+      malla.material = arribaFuera ? [a.caraInterior, a.canto, a.cara] : [a.cara, a.canto, a.caraInterior];
+    }
   }
 
   /**
@@ -341,6 +362,28 @@ function normalDe(colocacion) {
   return new THREE.Vector3().crossVectors(u, v).normalize();
 }
 
+/**
+ * ExtrudeGeometry pone las dos caras de la plancha en el mismo grupo (material 0) y
+ * los cantos en el 1. Aquí la cara de arriba (z = grosor) pasa al grupo 2, para
+ * poder darle otro material. Con un solo material no cambia nada.
+ */
+function separarCaras(geom, grosor) {
+  const caras = geom.groups.find((g) => g.materialIndex === 0);
+  const z = geom.attributes.position;
+  if (!caras || geom.index) return;
+  const arriba = (t) => z.getZ(t * 3) > grosor / 2;
+  const n = caras.count / 3;
+  // Abajo van primero y arriba después; se busca dónde empieza arriba.
+  let k = 0;
+  while (k < n && !arriba(caras.start / 3 + k)) k++;
+  if (k === 0 || k === n) return;
+  const resto = geom.groups.filter((g) => g !== caras);
+  geom.clearGroups();
+  geom.addGroup(caras.start, k * 3, 0);
+  geom.addGroup(caras.start + k * 3, caras.count - k * 3, 2);
+  for (const g of resto) geom.addGroup(g.start, g.count, g.materialIndex);
+}
+
 /** Construye la malla de una pieza: el contorno extruido a su grosor y colocado. */
 /**
  * Quita de un contorno los puntos repetidos y los que quedan en medio de un tramo
@@ -396,6 +439,7 @@ function crearPieza(p, mat, matArista) {
   const forma = new THREE.Shape(contorno.map(([x, y]) => new THREE.Vector2(x, y)));
   for (const a of agujeros) forma.holes.push(new THREE.Path(a.map(([x, y]) => new THREE.Vector2(x, y))));
   const geom = new THREE.ExtrudeGeometry(forma, { depth: p.grosor, bevelEnabled: false, curveSegments: 24 });
+  separarCaras(geom, p.grosor);
 
   // Matriz con columnas u, v, n y el origen: lleva el plano de la pieza a su sitio.
   const c = p.colocacion ?? {};

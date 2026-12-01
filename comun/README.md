@@ -54,7 +54,7 @@ Prueba: [`prueba-visor3d.html`](https://soluciones-carabanchel.github.io/comun/p
 
 ### Acabados (`acabados.js`)
 
-Con `acabado` la pieza se ve como el material real, hecho solo con código (sin imágenes): `mdf` (grano fino, cantos tostados por el láser), `chopo` (veta y capas en el canto), `metaTransparente`, `metaHielo`, `metaBlanco`, `metaNegro` y `metaEspejo`. Los metacrilatos usan un entorno de reflejos generado por código (`RoomEnvironment` de three.js). `aspectoDe(material)` de `materiales.js` da el acabado de cada material del FabLab.
+Con `acabado` la pieza se ve como el material real, hecho solo con código (sin imágenes): `mdf` (grano fino, cantos tostados por el láser), `chopo` (veta y capas en el canto), `metaTransparente`, `metaHielo`, `metaBlanco`, `metaNegro` y `metaEspejo`. Con acabados se activa un entorno de luz y reflejos generado por código (`RoomEnvironment` de three.js). El espejo lleva el reverso blanco en la cara que mira hacia dentro del conjunto. `aspectoDe(material)` de `materiales.js` da el acabado de cada material del FabLab.
 
 Unidades en milímetros y Z hacia arriba.
 

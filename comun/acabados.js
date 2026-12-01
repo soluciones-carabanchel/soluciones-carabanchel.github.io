@@ -76,9 +76,9 @@ const vetaChopo = () => {
   const largo = ruido(n, 4, 3), fino = ruido(n, 64, 5);
   // Vetas casi rectas a lo largo de x, apenas onduladas.
   return textura('chopo', n, 240, 120, (x, y) => {
-    const t = (y / n) * 34 + largo[y * n + x] * 1.6;
+    const t = (y / n) * 16 + largo[y * n + x] * 1.2; // una veta cada ~7 mm
     const veta = 0.5 + 0.5 * Math.sin(t * Math.PI * 2);
-    return 0.9 + 0.06 * veta ** 4 + 0.04 * fino[y * n + x];
+    return 0.95 + 0.04 * veta ** 4 + 0.03 * fino[y * n + x];
   });
 };
 
@@ -92,14 +92,17 @@ const capasChopo = () => {
   });
 };
 
-/** Materiales [cara, canto] y color de las aristas para un acabado. grosor en mm. */
+/**
+ * Materiales de un acabado: cara, canto, color de las aristas y, si las dos caras de
+ * la plancha son distintas, caraInterior (la que queda hacia dentro del conjunto).
+ */
 export function materialesAcabado(nombre, grosor = 3) {
   const fisico = (o) => new THREE.MeshPhysicalMaterial({ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, ...o });
   switch (nombre) {
     case 'chopo':
       return {
-        cara: fisico({ color: '#f5d7a0', map: vetaChopo(), roughness: 0.75 }),
-        canto: fisico({ color: '#9c6b3f', map: capasChopo(), roughness: 0.9 }),
+        cara: fisico({ color: '#ffe9c4', map: vetaChopo(), roughness: 0.75 }),
+        canto: fisico({ color: '#b07d4c', map: capasChopo(), roughness: 0.9 }),
         arista: '#5a3d22',
       };
     // Los metacrilatos claros se hacen con transparencia (no con «transmisión» de
@@ -117,10 +120,10 @@ export function materialesAcabado(nombre, grosor = 3) {
     case 'metaHielo':
       return {
         cara: fisico({
-          color: '#ffffff', transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide,
+          color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide,
           roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.12,
         }),
-        canto: fisico({ color: '#d8ebe5', transparent: true, opacity: 0.85, depthWrite: false, roughness: 0.2 }),
+        canto: fisico({ color: '#d8ebe5', transparent: true, opacity: 0.75, depthWrite: false, roughness: 0.2 }),
         arista: '#a3bab3',
       };
     case 'metaBlanco':
@@ -137,8 +140,10 @@ export function materialesAcabado(nombre, grosor = 3) {
       };
     case 'metaEspejo':
       return {
-        cara: fisico({ color: '#e2e4e6', metalness: 1, roughness: 0.04 }),
-        canto: fisico({ color: '#7a7d80', roughness: 0.3 }),
+        // Fuera, espejo (refleja la sala que genera el visor); dentro, el reverso blanco.
+        cara: fisico({ color: '#f2f4f6', metalness: 1, roughness: 0.02, envMapIntensity: 1.4 }),
+        caraInterior: fisico({ color: '#f4f4f0', roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.04 }),
+        canto: fisico({ color: '#8a8d90', roughness: 0.3 }),
         arista: '#55585b',
       };
     case 'mdf':
@@ -153,4 +158,4 @@ export function materialesAcabado(nombre, grosor = 3) {
 }
 
 /** ¿Hace falta el entorno de reflejos para este acabado? */
-export const necesitaEntorno = (nombre) => /^meta/.test(nombre ?? '');
+export const necesitaEntorno = (nombre) => !!nombre; // también da luz ambiente más natural a las maderas
