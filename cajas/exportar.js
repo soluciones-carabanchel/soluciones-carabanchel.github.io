@@ -98,10 +98,10 @@ export function aSVG(d, titulo = '') {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${num(d.ancho)}mm" height="${num(d.alto)}mm" viewBox="0 0 ${num(d.ancho)} ${num(d.alto)}">
   <title>${titulo}</title>
-  <g id="${CAPAS.marco.svg}" class="marco" fill="none" stroke="${CAPAS.marco.color}" stroke-width="${trazo}">
+${d.marco ? `  <g id="${CAPAS.marco.svg}" class="marco" fill="none" stroke="${CAPAS.marco.color}" stroke-width="${trazo}">
     <rect x="0" y="0" width="${num(d.marco.ancho)}" height="${num(d.marco.alto)}"/>
   </g>
-  <g id="${CAPAS.grabado.svg}" class="grabado" fill="none" stroke="${CAPAS.grabado.color}" stroke-width="${trazo}" stroke-linecap="round" stroke-linejoin="round">
+` : ''}  <g id="${CAPAS.grabado.svg}" class="grabado" fill="none" stroke="${CAPAS.grabado.color}" stroke-width="${trazo}" stroke-linecap="round" stroke-linejoin="round">
     ${textos.join('\n    ')}
   </g>
   <g id="${CAPAS.corte.svg}" class="corte" fill="none" stroke="${CAPAS.corte.color}" stroke-width="${trazo}" stroke-linejoin="miter">
@@ -152,7 +152,7 @@ export function aDXF(d) {
 
   g(0, 'SECTION'); g(2, 'ENTITIES');
   const m = d.marco;
-  polilinea(CAPAS.marco.dxf, [[0, 0], [m.ancho, 0], [m.ancho, m.alto], [0, m.alto]]);
+  if (m) polilinea(CAPAS.marco.dxf, [[0, 0], [m.ancho, 0], [m.ancho, m.alto], [0, m.alto]]); // sin marco en la prueba de kerf
   for (const c of d.cortes) polilinea(CAPAS.corte.dxf, c);
   // Textos en trazo único: polilíneas abiertas, no entidades TEXT (que el láser rellenaría o
   // contornearía con la fuente del programa).

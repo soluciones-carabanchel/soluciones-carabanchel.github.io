@@ -1,6 +1,7 @@
 import { piezasCaja, validar, reparto, ensamblarCaja } from './geometria.js';
 import { colocar } from './nesting.js';
 import { construirDibujo, aSVG, aDXF } from './exportar.js';
+import { dibujoPruebaKerf, kerfsDePrueba, fmtKerf } from './prueba-kerf.js';
 import { prepararUnidades } from '../comun/unidades.js';
 import { prepararVentana } from '../comun/ventana.js';
 import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros, aspectoDe } from '../comun/materiales.js';
@@ -135,6 +136,11 @@ function limitarMaquinas() {
 function actualizar() {
   const cambioMaquina = limitarMaquinas();
   const cfg = leer();
+  {
+    const d = dibujoPruebaKerf(cfg);
+    const ks = kerfsDePrueba(cfg.kerf).map(fmtKerf).join(' · ');
+    $('notaPrueba').textContent = `Tres esquinas con kerf ${ks} mm, grabado en cada pieza. Ocupa ${fmt(d.ancho, 0)} × ${fmt(d.alto, 0)} mm, sin marco: córtala en un retal y quédate con la que encaje justa.`;
+  }
   const queMedidas = cfg.interiores ? 'interiores' : 'exteriores';
   $('nombreMedidas').textContent = `Medidas ${queMedidas}`;
   $('cabMedidas').textContent = `medidas ${queMedidas}`;
@@ -310,6 +316,16 @@ function descargarTodo(formato, tipo) {
 
 $('descargar').addEventListener('click', () => descargarTodo('svg', 'image/svg+xml'));
 $('descargarDXF').addEventListener('click', () => descargarTodo('dxf', 'application/dxf'));
+
+// Pieza de prueba de kerf: solo las piezas, sin marco, para cortarlas en un retal.
+function descargarPrueba(formato, tipo) {
+  const cfg = leer();
+  const d = dibujoPruebaKerf(cfg);
+  const nombre = `prueba-kerf-${cfg.material?.id ?? `${fmt(cfg.grosor)}mm`}`;
+  descargar(formato === 'svg' ? aSVG(d, 'Prueba de kerf') : aDXF(d), tipo, `${nombre}.${formato}`);
+}
+$('pruebaSVG').addEventListener('click', () => descargarPrueba('svg', 'image/svg+xml'));
+$('pruebaDXF').addEventListener('click', () => descargarPrueba('dxf', 'application/dxf'));
 
 
 // Vista 3D en la ventanita: three.js solo se descarga si alguien la abre.
