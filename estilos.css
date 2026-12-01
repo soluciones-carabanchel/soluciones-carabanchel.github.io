@@ -114,7 +114,7 @@ h3 { font-size: 24px; }
 }
 .ventana3d .zona-cab { background: var(--papel); padding: 4px 4px 4px 10px; font-size: 11px; }
 .ventana3d .lienzo3d { height: 300px; }
-.ventana3d.amplia { inset: 16px; width: auto; }
+.ventana3d.amplia { inset: 16px; width: auto; z-index: 6; } /* por encima de la barra de descargas */
 .ventana3d.amplia .lienzo3d { height: auto; flex: 1 1 0; min-height: 0; overflow: hidden; }
 .ventana3d .controles3d { display: none; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-top: var(--raya); background: var(--papel); font-family: var(--mono); font-size: 12px; }
 .ventana3d.amplia .controles3d { display: flex; }

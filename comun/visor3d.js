@@ -317,9 +317,59 @@ function normalDe(colocacion) {
 }
 
 /** Construye la malla de una pieza: el contorno extruido a su grosor y colocado. */
+/**
+ * Quita de un contorno los puntos repetidos y los que quedan en medio de un tramo
+ * recto. Si se dejan, la triangulación crea triángulos sin área cuya normal sale
+ * mal, y al sacar las aristas aparecían líneas que cruzan la cara.
+ */
+function limpiarContorno(puntos, tol = 1e-6) {
+  let pts = puntos.filter(([x, y], i) => {
+    const [px, py] = puntos[(i + puntos.length - 1) % puntos.length];
+    return Math.hypot(x - px, y - py) > tol;
+  });
+  let cambiado = true;
+  while (cambiado && pts.length > 3) {
+    cambiado = false;
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, ay] = pts[(i + pts.length - 1) % pts.length];
+      const [bx, by] = pts[i];
+      const [cx, cy] = pts[(i + 1) % pts.length];
+      const cruz = (bx - ax) * (cy - by) - (by - ay) * (cx - bx);
+      const largo = Math.hypot(bx - ax, by - ay) * Math.hypot(cx - bx, cy - by);
+      if (Math.abs(cruz) <= tol * Math.max(1, largo)) { pts.splice(i, 1); cambiado = true; break; }
+    }
+  }
+  return pts;
+}
+
+/**
+ * Aristas de una pieza extruida: el contorno por las dos caras y una arista a lo
+ * largo del grosor en cada esquina que gira más de `angulo` grados (así las curvas
+ * no se llenan de rayas).
+ */
+function aristasExtruidas(contornos, grosor, angulo = 20) {
+  const pos = [];
+  const lim = Math.cos(angulo * Math.PI / 180);
+  for (const c of contornos) {
+    c.forEach(([x, y], i) => {
+      const [x0, y0] = c[(i + c.length - 1) % c.length];
+      const [x2, y2] = c[(i + 1) % c.length];
+      pos.push(x, y, 0, x2, y2, 0, x, y, grosor, x2, y2, grosor);
+      const a = [x - x0, y - y0], b = [x2 - x, y2 - y];
+      const cos = (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(...a) * Math.hypot(...b));
+      if (cos < lim) pos.push(x, y, 0, x, y, grosor);
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  return g;
+}
+
 function crearPieza(p, mat, matArista) {
-  const forma = new THREE.Shape(p.contorno.map(([x, y]) => new THREE.Vector2(x, y)));
-  for (const a of p.agujeros ?? []) forma.holes.push(new THREE.Path(a.map(([x, y]) => new THREE.Vector2(x, y))));
+  const contorno = limpiarContorno(p.contorno);
+  const agujeros = (p.agujeros ?? []).map((a) => limpiarContorno(a));
+  const forma = new THREE.Shape(contorno.map(([x, y]) => new THREE.Vector2(x, y)));
+  for (const a of agujeros) forma.holes.push(new THREE.Path(a.map(([x, y]) => new THREE.Vector2(x, y))));
   const geom = new THREE.ExtrudeGeometry(forma, { depth: p.grosor, bevelEnabled: false, curveSegments: 24 });
 
   // Matriz con columnas u, v, n y el origen: lleva el plano de la pieza a su sitio.
@@ -328,13 +378,18 @@ function crearPieza(p, mat, matArista) {
   const v = new THREE.Vector3(...(c.v ?? [0, 1, 0])).normalize();
   const n = new THREE.Vector3().crossVectors(u, v).normalize();
   const o = new THREE.Vector3(...(c.origen ?? [0, 0, 0]));
-  geom.applyMatrix4(new THREE.Matrix4().makeBasis(u, v, n).setPosition(o));
+  const colocar = new THREE.Matrix4().makeBasis(u, v, n).setPosition(o);
+  geom.applyMatrix4(colocar);
 
   const malla = new THREE.Mesh(geom, mat);
   malla.name = p.nombre ?? '';
   const obj = new THREE.Group();
   obj.name = malla.name;
   obj.add(malla);
-  if (matArista) obj.add(new THREE.LineSegments(new THREE.EdgesGeometry(geom, 20), matArista));
+  if (matArista) {
+    // Aristas sacadas del contorno, no de la malla (EdgesGeometry pintaba rayas
+    // falsas por los triángulos alargados de las caras con muchas pestañas).
+    obj.add(new THREE.LineSegments(aristasExtruidas([contorno, ...agujeros], p.grosor).applyMatrix4(colocar), matArista));
+  }
   return obj;
 }
