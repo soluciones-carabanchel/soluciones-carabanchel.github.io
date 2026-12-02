@@ -28,21 +28,23 @@
          pon el visor 3D directamente dentro de .visor. -->
     <div class="marco-app">
       <section class="zona entrada">
-        <div class="zona-cab"><span>1 · Parámetros</span><span>entrada</span></div>
+        <div class="zona-cab"><span>1 · Parámetros</span><button type="button" class="cab-boton">Empezar de cero</button></div>
         <form class="panel" autocomplete="off" aria-label="Parámetros">
           <fieldset>
-            <legend>Medidas · mm</legend>
+            <!-- Título con botón ⇄ que alterna dos formas del campo (aria-pressed) -->
+            <legend><span class="cab-campo"><span>Medidas exteriores</span><button type="button" class="boton-modo" aria-pressed="false" title="Cambiar a medidas interiores" aria-label="Cambiar a medidas interiores">⇄</button></span></legend>
             <!-- .campos = celdas en fila (3); .campos.dos = 2 -->
             <div class="campos">
               <label>Ancho <span class="unidad"><input type="number" value="150" inputmode="decimal"></span></label>
               <label>Fondo <span class="unidad"><input type="number" value="100" inputmode="decimal"></span></label>
               <label>Alto <span class="unidad"><input type="number" value="80" inputmode="decimal"></span></label>
             </div>
+            <small class="nota-campo">Nota gris bajo un campo. Si cambia con los números, reserva su alto (min-height: 2lh) para que no salte.</small>
           </fieldset>
           <fieldset>
             <legend>Material</legend>
             <div class="campos dos">
-              <label>Grosor <span class="unidad"><input type="number" value="3" step="0.1" inputmode="decimal"></span></label>
+              <label>Grosor · fijo <span class="unidad"><input type="number" value="3" step="0.1" inputmode="decimal" readonly></span></label>
               <label>Ángulo <span class="unidad" data-unidad="°"><input type="number" value="45" inputmode="decimal"></span></label>
             </div>
             <label class="separado">Kerf <span class="unidad"><input type="number" value="0.15" step="0.01" inputmode="decimal"></span>
@@ -56,6 +58,7 @@
               <label><input type="radio" name="op" value="b"> Opción B</label>
             </div>
             <label class="check separado"><input type="checkbox" checked> Una casilla</label>
+            <p class="separado"><button type="button" class="boton-chico">Auto</button> <button type="button" class="boton-chico">↓ SVG</button></p>
           </fieldset>
           <fieldset>
             <legend>Máquina</legend>
@@ -88,6 +91,11 @@
               <rect x="185" y="20" width="150" height="80" fill="none" stroke="#00ff00" stroke-width="1.4"/>
               <text x="260" y="66" font-size="14" text-anchor="middle" fill="none" stroke="#ff0000" stroke-width="0.6">PIEZA</text>
             </svg>
+          </div>
+          <!-- Panel flotante sobre el visor (p. ej. un editor). La cabecera se arrastra; la app pone la lógica. -->
+          <div class="panel-flotante" style="left: 24px; top: 250px; width: 260px;" role="dialog" aria-label="Panel de ejemplo">
+            <div class="panel-flotante-cab"><span>Panel · ejemplo</span><button type="button" class="cerrar" aria-label="Cerrar">×</button></div>
+            <p style="margin: 0">Contenido del panel.</p>
           </div>
           <!-- 3 · Ventanita 3D (añade .amplia para que ocupe todo el visor) -->
           <div class="ventana3d">

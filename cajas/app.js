@@ -443,13 +443,13 @@ function colocarEditor() {
 /** Coloca el editor en (left, top) sin que se salga del visor. */
 function moverEditor(left, top, visor = editor.offsetParent.getBoundingClientRect()) {
   const l = Math.max(0, Math.min(visor.width - editor.offsetWidth, left));
-  const t = Math.max(0, Math.min(visor.height - editor.querySelector('.editor-cab').offsetHeight, top));
+  const t = Math.max(0, Math.min(visor.height - editor.querySelector('.panel-flotante-cab').offsetHeight, top));
   Object.assign(editor.style, { left: `${l}px`, top: `${t}px` });
   return { left: l, top: t };
 }
 
 {
-  const cab = editor.querySelector('.editor-cab');
+  const cab = editor.querySelector('.panel-flotante-cab');
   let inicio = null;
   cab.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('button')) return;
