@@ -19,27 +19,14 @@
   </script>
   <style>
     /* Solo lo propio de cajas: grosor de línea de cada capa en la vista previa */
-    /* Campo fijo (el grosor cuando viene del material): rayado gris, sin flechas ni resaltado */
-    .campos > label:has(input[readonly]) { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0,0,0,.13) 6px 7.5px); cursor: not-allowed; }
-    .campos > label:has(input[readonly]):focus-within { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0,0,0,.13) 6px 7.5px); }
-    .campos > label:has(input[readonly]) input { color: var(--suave) !important; cursor: not-allowed; }
-    .campos > label:has(input[readonly]) .flechas { visibility: hidden; }
     .campos > label:has(input[readonly]) #nombreGrosor::after { content: ' · fijo'; font-weight: 600; }
-    .boton-chico { font: 600 12px var(--mono); text-transform: uppercase; text-decoration: none; padding: 6px 12px; border: var(--raya); background: var(--papel); color: var(--tinta); cursor: pointer; }
-    .boton-chico:hover { background: var(--acento); }
     .prueba-kerf { display: flex; align-items: center; gap: 8px; font-size: 14px; }
     .prueba-kerf span { flex: 1; }
-    .cab-boton { font: inherit; text-transform: inherit; border: 0; padding: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-    .cab-boton:hover { color: var(--acento); }
     .barra-descargas .boton.enlace { font-size: 15px; padding: 12px 20px; margin-left: auto; border-right: 0; border-left: var(--raya); }
     /* Notas que cambian con los números: alto reservado para que no salte la interfaz al usar las flechas. */
     #notaMedidas { min-height: 2lh; }
     #notaPrueba { min-height: 3lh; }
     .aplicar-todas { display: block; width: 100%; margin-top: 10px; }
-    .nota-campo { display: block; margin-top: 4px; font-size: 12px; color: var(--suave); }
-    .cab-campo { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .modo-pestana { font: 600 12px/1 var(--mono); width: 20px; height: 18px; padding: 0; border: 1.5px solid var(--tinta); background: transparent; color: var(--tinta); cursor: pointer; }
-    .modo-pestana:hover, .modo-pestana[aria-pressed=true] { background: var(--tinta); color: var(--papel); }
     .lienzo .corte path { stroke-width: 1.4px; }
     .lienzo .grabado path { stroke-width: 0.8px; }
     .lienzo .marco rect { stroke-width: 1px; }
@@ -48,13 +35,7 @@
     .lienzo .zonas-texto rect { fill: transparent; stroke: none; }
     .lienzo.editable .zonas-texto rect { cursor: text; }
     .lienzo.editable .zonas-texto rect:hover, .lienzo .zonas-texto rect.activa { fill: rgba(255, 46, 147, .08); stroke: var(--acento); stroke-width: 1.5px; stroke-dasharray: 4 3; }
-    .editor-texto { position: absolute; z-index: 4; width: 300px; max-width: calc(100% - 8px); background: var(--papel); border: var(--raya); padding: 0 10px 10px; font-size: 13px; }
-    .editor-texto .editor-cab { display: flex; justify-content: space-between; align-items: center; margin: 0 -10px 8px; padding: 4px 6px 4px 10px; border-bottom: var(--raya); font: 600 12px var(--mono); text-transform: uppercase; }
-    .editor-texto .editor-cab { cursor: grab; touch-action: none; user-select: none; }
-    .editor-texto.arrastrando .editor-cab { cursor: grabbing; }
-    .editor-texto.arrastrando { box-shadow: 4px 4px 0 var(--acento); }
-    .editor-texto .cerrar { border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 4px; }
-    .editor-texto .cerrar:hover { color: var(--acento); }
+    .editor-texto { z-index: 4; width: 300px; }
     .editor-campo { display: block; font-weight: 600; margin-bottom: 8px; }
     .editor-campo input[type=text] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: 16px var(--texto); padding: 6px 8px; border: var(--raya); border-radius: 0; }
     .editor-campo input[type=text]:focus { outline: 2px solid var(--acento); outline-offset: -1px; }
@@ -92,7 +73,7 @@
         <div class="zona-cab"><span>1 · Parámetros</span><button type="button" class="cab-boton" id="deCero" title="Volver a la caja de ejemplo y olvidar la última">Empezar de cero</button></div>
         <form class="panel" id="formulario" autocomplete="off" aria-label="Parámetros">
           <fieldset>
-            <legend><span class="cab-campo"><span id="nombreMedidas">Medidas exteriores</span><button type="button" class="modo-pestana" id="botonMedidas" aria-pressed="false" title="Cambiar a medidas interiores" aria-label="Cambiar a medidas interiores">⇄</button></span></legend>
+            <legend><span class="cab-campo"><span id="nombreMedidas">Medidas exteriores</span><button type="button" class="boton-modo" id="botonMedidas" aria-pressed="false" title="Cambiar a medidas interiores" aria-label="Cambiar a medidas interiores">⇄</button></span></legend>
             <input type="hidden" name="modoMedidas" value="exteriores">
             <div class="campos">
               <label>Ancho <span class="unidad"><input type="number" name="ancho" value="150" min="10" step="0.5" inputmode="decimal"></span></label>
@@ -109,7 +90,7 @@
             </label>
             <div class="campos dos separado">
               <label><span id="nombreGrosor">Grosor</span> <span class="unidad"><input type="number" name="grosor" value="3" min="0.5" step="0.1" inputmode="decimal" list="grosores"></span></label>
-              <label for="pestana"><span class="cab-campo"><span id="nombrePestana">Pestaña aprox.</span><button type="button" class="modo-pestana" id="botonPestana" aria-pressed="false" title="Cambiar a pestaña exacta" aria-label="Cambiar a pestaña exacta">⇄</button></span> <span class="unidad"><input type="number" name="pestana" id="pestana" value="10" min="2" step="0.5" inputmode="decimal"></span><input type="hidden" name="modoPestana" value="orientativa"></label>
+              <label for="pestana"><span class="cab-campo"><span id="nombrePestana">Pestaña aprox.</span><button type="button" class="boton-modo" id="botonPestana" aria-pressed="false" title="Cambiar a pestaña exacta" aria-label="Cambiar a pestaña exacta">⇄</button></span> <span class="unidad"><input type="number" name="pestana" id="pestana" value="10" min="2" step="0.5" inputmode="decimal"></span><input type="hidden" name="modoPestana" value="orientativa"></label>
             </div>
             <datalist id="grosores"><option value="2"><option value="3"><option value="4"><option value="5"><option value="6"></datalist>
             <small class="nota-campo" id="notaPestana"></small>
@@ -160,8 +141,8 @@
         <div class="visor">
           <ul class="mensajes" id="mensajes"></ul>
           <div class="lienzo" id="lienzo"></div>
-          <div class="editor-texto" id="editorTexto" role="dialog" aria-label="Texto grabado en la pieza" hidden>
-            <div class="editor-cab" title="Arrastra para mover · doble clic para volver junto a la pieza"><span>Texto · <b id="nombreEditor"></b></span><button type="button" class="cerrar" id="cerrarEditor" aria-label="Cerrar">×</button></div>
+          <div class="panel-flotante editor-texto" id="editorTexto" role="dialog" aria-label="Texto grabado en la pieza" hidden>
+            <div class="panel-flotante-cab" title="Arrastra para mover · doble clic para volver junto a la pieza"><span>Texto · <b id="nombreEditor"></b></span><button type="button" class="cerrar" id="cerrarEditor" aria-label="Cerrar">×</button></div>
             <label class="editor-campo">Texto <input type="text" id="textoPieza" maxlength="60" spellcheck="false" autocomplete="off"></label>
             <div class="editor-fila">
               <label class="editor-campo">Tamaño <span class="unidad"><input type="number" id="tamTexto" min="1" max="200" step="0.5" inputmode="decimal"></span></label>
