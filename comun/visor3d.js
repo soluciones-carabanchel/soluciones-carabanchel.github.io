@@ -77,7 +77,8 @@ export function crearVisor(contenedor, opciones = {}) {
   const camara = new THREE.PerspectiveCamera(35, 1, 1, 100000);
   camara.up.set(0, 0, 1);
 
-  escena.add(new THREE.HemisphereLight('#ffffff', '#8a7a66', 2.2));
+  const cielo = new THREE.HemisphereLight('#ffffff', '#8a7a66', 2.2);
+  escena.add(cielo);
   const sol = new THREE.DirectionalLight('#ffffff', 1.6);
   escena.add(sol);
   escena.add(sol.target);
@@ -113,6 +114,11 @@ export function crearVisor(contenedor, opciones = {}) {
     }
     escena.environment = si ? entorno : null;
     escena.environmentIntensity = 0.7;
+    // Con entorno, la luz del cielo se rebaja (el entorno ya ilumina) y se suavizan
+    // las luces altas: si no, las caras que miran arriba de un material claro (el
+    // chopo, la tapa) se quemaban a blanco y perdían el color y la veta.
+    cielo.intensity = si ? 1.3 : 2.2;
+    renderer.toneMapping = si ? THREE.NeutralToneMapping : THREE.NoToneMapping;
   }
 
   let objetos = []; // { obj, base: Vector3, dir: Vector3 }

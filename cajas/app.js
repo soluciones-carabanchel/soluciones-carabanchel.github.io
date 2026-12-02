@@ -21,7 +21,7 @@ function leer() {
   const interiores = f.get('modoMedidas') === 'interiores';
   const tapa = f.get('tapa') === 'si';
   const [ancho, fondo, alto] = interiores
-    ? exteriorDe(v('ancho'), v('fondo'), v('alto'), v('grosor'), tapa)
+    ? exteriorDe(v('ancho'), v('fondo'), v('alto'), v('grosor'), tapa).map((x) => Math.round(x * 1000) / 1000) // sin colas de coma flotante (p. ej. en el nombre del archivo)
     : [v('ancho'), v('fondo'), v('alto')];
   return {
     material, formato: f.get('formato') ?? 'auto',
