@@ -1,6 +1,7 @@
 import { piezasCaja, validar, reparto, ensamblarCaja } from './geometria.js';
 import { colocar } from './nesting.js';
 import { construirDibujo, aSVG, aDXF } from './exportar.js';
+import { dibujoPruebaKerf, kerfsDePrueba, fmtKerf } from './prueba-kerf.js';
 import { prepararUnidades } from '../comun/unidades.js';
 import { prepararVentana } from '../comun/ventana.js';
 import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros, aspectoDe } from '../comun/materiales.js';
@@ -15,17 +16,28 @@ function leer() {
   const maquina = f.get('maquina');
   const plancha = MAQUINAS[maquina] ?? { nombre: 'Plancha', ancho: v('planchaAncho'), alto: v('planchaAlto') };
   const material = MATERIALES.find((m) => m.id === f.get('material')) ?? null;
+  // Las piezas se calculan siempre con las medidas exteriores. Con «interiores», lo
+  // escrito es el hueco útil y se le suma el grosor de las paredes (y de la tapa).
+  const interiores = f.get('modoMedidas') === 'interiores';
+  const tapa = f.get('tapa') === 'si';
+  const [ancho, fondo, alto] = interiores
+    ? exteriorDe(v('ancho'), v('fondo'), v('alto'), v('grosor'), tapa)
+    : [v('ancho'), v('fondo'), v('alto')];
   return {
     material, formato: f.get('formato') ?? 'auto',
-    ancho: v('ancho'), fondo: v('fondo'), alto: v('alto'),
+    ancho, fondo, alto, interiores,
     grosor: v('grosor'), pestana: v('pestana'), kerf: v('kerf') || 0,
     pestanaExacta: f.get('modoPestana') === 'exacta',
     separacion: Math.max(0, v('separacion') || 0),
-    tapa: f.get('tapa') === 'si',
+    tapa,
     etiquetas: f.get('etiquetas') === 'on', rotulos,
     maquina, plancha,
   };
 }
+
+/** Medidas exteriores a partir del hueco interior, y al revés. */
+const exteriorDe = (a, f, h, t, tapa) => [a + 2 * t, f + 2 * t, h + (tapa ? 2 : 1) * t];
+const interiorDe = (a, f, h, t, tapa) => [a - 2 * t, f - 2 * t, h - (tapa ? 2 : 1) * t];
 
 let archivos = []; // un {nombre, svg, dxf} por plancha
 // Textos cambiados en el plano: { [nombre de pieza]: { texto, tam } }. Sin entrada: el nombre, tamaño automático.
@@ -124,6 +136,21 @@ function limitarMaquinas() {
 function actualizar() {
   const cambioMaquina = limitarMaquinas();
   const cfg = leer();
+  recordar();
+  {
+    const d = dibujoPruebaKerf(cfg);
+    const ks = kerfsDePrueba(cfg.kerf).map(fmtKerf).join(' · ');
+    $('notaPrueba').textContent = `Tres esquinas con kerf ${ks} mm, grabado en cada pieza. Ocupa ${fmt(d.ancho, 0)} × ${fmt(d.alto, 0)} mm, sin marco: córtala en un retal y quédate con la que encaje justa.`;
+  }
+  const queMedidas = cfg.interiores ? 'interiores' : 'exteriores';
+  $('nombreMedidas').textContent = `Medidas ${queMedidas}`;
+  $('botonMedidas').setAttribute('aria-pressed', String(cfg.interiores));
+  const otraMedida = `Cambiar a medidas ${cfg.interiores ? 'exteriores' : 'interiores'}`;
+  $('botonMedidas').title = otraMedida;
+  $('botonMedidas').setAttribute('aria-label', otraMedida);
+  $('notaMedidas').textContent = cfg.interiores
+    ? `Hueco útil dentro de la caja. Por fuera mide ${fmt(cfg.ancho)} × ${fmt(cfg.fondo)} × ${fmt(cfg.alto)} mm.`
+    : 'Medidas de la caja por fuera, con el grosor de las paredes incluido.';
   $('nombrePestana').textContent = cfg.pestanaExacta ? 'Pestaña exacta' : 'Pestaña aprox.';
   $('botonPestana').setAttribute('aria-pressed', String(cfg.pestanaExacta));
   const otro = cfg.pestanaExacta ? 'Cambiar a pestaña aproximada' : 'Cambiar a pestaña exacta';
@@ -290,6 +317,16 @@ function descargarTodo(formato, tipo) {
 $('descargar').addEventListener('click', () => descargarTodo('svg', 'image/svg+xml'));
 $('descargarDXF').addEventListener('click', () => descargarTodo('dxf', 'application/dxf'));
 
+// Pieza de prueba de kerf: solo las piezas, sin marco, para cortarlas en un retal.
+function descargarPrueba(formato, tipo) {
+  const cfg = leer();
+  const d = dibujoPruebaKerf(cfg);
+  const nombre = `prueba-kerf-${cfg.material?.id ?? `${fmt(cfg.grosor)}mm`}`;
+  descargar(formato === 'svg' ? aSVG(d, 'Prueba de kerf') : aDXF(d), tipo, `${nombre}.${formato}`);
+}
+$('pruebaSVG').addEventListener('click', () => descargarPrueba('svg', 'image/svg+xml'));
+$('pruebaDXF').addEventListener('click', () => descargarPrueba('dxf', 'application/dxf'));
+
 
 // Vista 3D en la ventanita: three.js solo se descarga si alguien la abre.
 let cargando = null;
@@ -385,17 +422,54 @@ function textoDe(nombre) {
   return null;
 }
 
+// Si se ha arrastrado el editor, se queda donde se dejó (también al pasar a otra pieza)
+// hasta que se hace doble clic en su cabecera.
+let editorMovido = null; // { left, top } dentro del visor
+
 function colocarEditor() {
   const zona = plano.querySelector(`.zonas-texto rect[data-pieza="${CSS.escape(editando)}"]`);
   if (!zona) { cerrarEditor(); return; }
-  const caja = zona.getBoundingClientRect();
   const visor = editor.offsetParent.getBoundingClientRect();
+  if (editorMovido) { moverEditor(editorMovido.left, editorMovido.top, visor); return; }
+  const caja = zona.getBoundingClientRect();
   const ancho = editor.offsetWidth;
   const left = Math.max(16, Math.min(visor.width - ancho - 16, caja.left - visor.left + caja.width / 2 - ancho / 2));
   // Debajo de la pieza si hay sitio; si no, encima.
   let top = caja.bottom - visor.top + 6;
   if (top + editor.offsetHeight > visor.height) top = Math.max(0, caja.top - visor.top - editor.offsetHeight - 6);
   Object.assign(editor.style, { left: `${left}px`, top: `${top}px` });
+}
+
+/** Coloca el editor en (left, top) sin que se salga del visor. */
+function moverEditor(left, top, visor = editor.offsetParent.getBoundingClientRect()) {
+  const l = Math.max(0, Math.min(visor.width - editor.offsetWidth, left));
+  const t = Math.max(0, Math.min(visor.height - editor.querySelector('.editor-cab').offsetHeight, top));
+  Object.assign(editor.style, { left: `${l}px`, top: `${t}px` });
+  return { left: l, top: t };
+}
+
+{
+  const cab = editor.querySelector('.editor-cab');
+  let inicio = null;
+  cab.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    e.preventDefault();
+    cab.setPointerCapture(e.pointerId);
+    inicio = { x: e.clientX, y: e.clientY, left: editor.offsetLeft, top: editor.offsetTop };
+    editor.classList.add('arrastrando');
+  });
+  cab.addEventListener('pointermove', (e) => {
+    if (!inicio) return;
+    editorMovido = moverEditor(inicio.left + e.clientX - inicio.x, inicio.top + e.clientY - inicio.y);
+  });
+  const soltar = () => { inicio = null; editor.classList.remove('arrastrando'); };
+  cab.addEventListener('pointerup', soltar);
+  cab.addEventListener('pointercancel', soltar);
+  cab.addEventListener('dblclick', (e) => {
+    if (e.target.closest('button')) return;
+    editorMovido = null;
+    colocarEditor();
+  });
 }
 
 function abrirEditor(nombre) {
@@ -440,6 +514,25 @@ function guardarRotulo() {
   $('tamTexto').placeholder = t ? fmt(t.auto) : 'auto';
 }
 
+// Lleva el tamaño, la posición y el giro de la pieza que se edita a todas las demás.
+// El texto de cada pieza no se toca.
+$('aplicarTodas').addEventListener('click', () => {
+  if (!editando) return;
+  const r = rotulos[editando] ?? {};
+  const nombres = new Set(dibujos.flatMap((d) => d.piezas.map((p) => p.nombre)));
+  for (const nombre of nombres) {
+    if (nombre === editando) continue;
+    const nuevo = { ...rotulos[nombre], tam: r.tam > 0 ? r.tam : null, pos: r.pos ?? 'mc', giro: r.giro ?? 0 };
+    const porDefecto = (nuevo.texto ?? nombre) === nombre && !(nuevo.tam > 0) && nuevo.pos === 'mc' && !nuevo.giro;
+    if (porDefecto) delete rotulos[nombre];
+    else rotulos[nombre] = nuevo;
+  }
+  actualizar();
+  const b = $('aplicarTodas');
+  b.textContent = `Aplicado a ${nombres.size - 1} piezas ✓`;
+  setTimeout(() => { b.textContent = 'Aplicar a todas las piezas'; }, 1800);
+});
+
 plano.addEventListener('click', (e) => {
   const zona = e.target.closest?.('.zonas-texto rect');
   if (zona) abrirEditor(zona.dataset.pieza);
@@ -466,18 +559,99 @@ document.addEventListener('pointerdown', (e) => {
 window.addEventListener('resize', () => { if (editando) colocarEditor(); });
 prepararUnidades(editor);
 // Botón junto al nombre del campo: alterna pestaña aproximada / exacta.
+// Botón junto a «Medidas»: alterna exteriores / interiores. Los campos se pasan a la
+// otra forma de medir para que la caja no cambie.
+$('botonMedidas').addEventListener('click', () => {
+  const modo = form.elements.modoMedidas;
+  const cfg = leer();
+  const nuevas = modo.value === 'interiores'
+    ? [cfg.ancho, cfg.fondo, cfg.alto]
+    : interiorDe(cfg.ancho, cfg.fondo, cfg.alto, cfg.grosor, cfg.tapa);
+  modo.value = modo.value === 'interiores' ? 'exteriores' : 'interiores';
+  ['ancho', 'fondo', 'alto'].forEach((k, i) => { form.elements[k].value = Number(nuevas[i].toFixed(2)); });
+  actualizar();
+});
 $('botonPestana').addEventListener('click', () => {
   const modo = form.elements.modoPestana;
   modo.value = modo.value === 'exacta' ? 'orientativa' : 'exacta';
   actualizar();
 });
 
+// Guardar y compartir: la caja va en la dirección de la página (#ancho=200&material=chopo5…,
+// solo lo que cambia respecto a la caja de ejemplo) y se recuerda la última en este navegador.
+const CAMPOS = ['modoMedidas', 'ancho', 'fondo', 'alto', 'material', 'grosor', 'pestana', 'modoPestana',
+  'tapa', 'etiquetas', 'maquina', 'formato', 'planchaAncho', 'planchaAlto', 'separacion', 'kerf'];
+const MEMORIA = 'cajas:ultima';
+let porDefecto = null; // la caja de ejemplo, para no repetir en el enlace lo que no cambia
+let enlaceActual = '';
+
+function estado() {
+  const f = new FormData(form);
+  return Object.fromEntries(CAMPOS.map((k) => [k, k === 'etiquetas' ? (f.get(k) === 'on' ? 'si' : 'no') : String(f.get(k) ?? (k === 'formato' ? 'auto' : ''))]));
+}
+
+function recordar() {
+  if (!porDefecto) return;
+  const e = estado();
+  const p = new URLSearchParams();
+  for (const k of CAMPOS) if (e[k] !== porDefecto[k]) p.set(k, e[k]);
+  if (Object.keys(rotulos).length) p.set('textos', JSON.stringify(rotulos));
+  enlaceActual = p.toString();
+  const esCaja = location.hash.includes('=');
+  if (enlaceActual || esCaja) history.replaceState(null, '', enlaceActual ? `#${enlaceActual}` : location.pathname + location.search);
+  try { localStorage.setItem(MEMORIA, enlaceActual); } catch { /* sin memoria: no pasa nada */ }
+}
+
+/** Pone en el formulario una caja guardada (enlace o memoria). */
+function cargar(texto) {
+  const p = new URLSearchParams(texto);
+  const el = form.elements;
+  if (p.has('material') && [...el.material.options].some((o) => o.value === p.get('material'))) {
+    el.material.value = p.get('material');
+    aplicarMaterial();
+  }
+  for (const k of CAMPOS) {
+    if (!p.has(k) || k === 'material' || k === 'formato') continue;
+    if (k === 'etiquetas') el.etiquetas.checked = p.get(k) === 'si';
+    else el[k].value = p.get(k);
+  }
+  try { Object.assign(rotulos, JSON.parse(p.get('textos') ?? '{}')); } catch { /* textos estropeados: se ignoran */ }
+  actualizar(); // rellena las planchas que se pueden comprar antes de elegir una
+  if (p.has('formato') && [...el.formato.options].some((o) => o.value === p.get('formato'))) el.formato.value = p.get('formato');
+}
+
 rellenarMateriales();
 aplicarMaterial();
+porDefecto = estado();
+{
+  let guardada = location.hash.includes('=') ? location.hash.slice(1) : '';
+  if (!guardada) try { guardada = localStorage.getItem(MEMORIA) ?? ''; } catch { /* sin memoria */ }
+  if (guardada) cargar(guardada);
+}
 $('material').addEventListener('change', aplicarMaterial);
 form.addEventListener('input', actualizar);
 form.addEventListener('change', actualizar);
 actualizar();
+// Si se pega otro enlace de caja con la página abierta, se carga esa caja.
+window.addEventListener('hashchange', () => {
+  if (location.hash.includes('=') && location.hash.slice(1) !== enlaceActual) location.reload();
+});
+
+$('copiarEnlace').addEventListener('click', async () => {
+  const b = $('copiarEnlace');
+  try {
+    await navigator.clipboard.writeText(location.origin + location.pathname + (enlaceActual ? `#${enlaceActual}` : ''));
+    b.textContent = 'Copiado ✓';
+  } catch {
+    b.textContent = 'Cópialo de la barra de direcciones';
+  }
+  setTimeout(() => { b.textContent = 'Copiar enlace'; }, 2000);
+});
+$('deCero').addEventListener('click', () => {
+  try { localStorage.removeItem(MEMORIA); } catch { /* sin memoria */ }
+  history.replaceState(null, '', location.pathname + location.search);
+  location.reload();
+});
 
 // Los desplegables se abren siempre hacia abajo (ver estilos.css). Si queda poco
 // sitio debajo, antes de abrirlos se sube la página lo justo para que quepa la lista.
