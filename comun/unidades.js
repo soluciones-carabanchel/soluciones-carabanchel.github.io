@@ -13,6 +13,17 @@ export function prepararUnidades(raiz = document) {
       if (e.target === caja) { e.preventDefault(); input.focus(); }
     });
     const etiqueta = caja.closest('label');
+    // Campo vacío que muestra un valor de referencia (placeholder, p. ej. el tamaño
+    // automático): las flechas parten de ese valor y no del mínimo.
+    const desdeReferencia = () => {
+      const ref = parseFloat(String(input.placeholder).replace(',', '.'));
+      if (input.value === '' && Number.isFinite(ref)) input.value = ref;
+    };
+    if (input.type === 'number') {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') desdeReferencia();
+      });
+    }
     // Flechas de subir y bajar al borde derecho, fuera de la cifra y de la unidad.
     if (input.type === 'number' && !caja.querySelector('.flechas')) {
       const flechas = document.createElement('span');
@@ -27,6 +38,7 @@ export function prepararUnidades(raiz = document) {
         let espera = 0;
         const paso = () => {
           if (input.readOnly || input.disabled) return;
+          desdeReferencia();
           signo > 0 ? input.stepUp() : input.stepDown();
           input.dispatchEvent(new Event('input', { bubbles: true }));
         };
