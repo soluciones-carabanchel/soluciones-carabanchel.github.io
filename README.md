@@ -1,6 +1,6 @@
 # Soluciones Carabanchel
 
-Herramientas libres para diseñadores de barrio.
+Herramientas libres para diseñar en el FabLab.
 
 Una colección de pequeñas aplicaciones que funcionan directamente en el navegador, pensadas para resolver problemas habituales de taller: cortar, grabar, imprimir y construir. Nacen de la experiencia de un FabLab de escuela de diseño, pero están abiertas a cualquiera.
 

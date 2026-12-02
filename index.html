@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Soluciones Carabanchel</title>
-  <meta name="description" content="Herramientas libres para diseñadores de barrio: aplicaciones en el navegador para corte láser, impresión 3D y taller.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="description" content="Herramientas libres para diseñar en el FabLab: aplicaciones en el navegador que generan piezas, crean útiles de fabricación y revisan archivos para corte láser, impresión 3D y más.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -28,6 +30,26 @@
     a.ficha:hover { background: var(--acento); }
     .ficha.proxima { justify-content: center; padding: 20px; color: var(--suave); }
     .ficha.proxima h3, .ficha.proxima p { margin-left: 0; margin-right: 0; }
+    .ficha[hidden] { display: none; }
+    .ficha .etiquetas { margin: auto 0 0; padding: 8px 14px; border-top: 1px solid var(--tinta); font: 11px/1.5 var(--mono); text-transform: uppercase; }
+    /* Filtros: una fila por taxonomía; dentro de una fila suma (o), entre filas restringe (y) */
+    .filtros { margin-top: 32px; border: var(--raya); }
+    .filtros .grupo { display: grid; grid-template-columns: 150px minmax(0, 1fr); border-bottom: var(--raya); }
+    .filtros .nombre { padding: 8px 14px; border-right: var(--raya); font: 600 12px var(--mono); text-transform: uppercase; display: flex; align-items: center; }
+    .filtros .chips { display: flex; flex-wrap: wrap; }
+    .filtros .chips button { border: 0; border-right: var(--raya); background: var(--papel); color: var(--tinta); padding: 8px 14px; font: 500 14px var(--texto); cursor: pointer; }
+    .filtros .chips button small { font: 11px var(--mono); margin-left: 4px; }
+    .filtros .chips button:hover:not([aria-pressed="true"]) { background: var(--acento); }
+    .filtros .chips button[aria-pressed="true"] { background: var(--tinta); color: var(--papel); }
+    .filtros-pie { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 14px; font: 12px var(--mono); }
+    .filtros-pie button { font: 600 12px var(--mono); text-transform: uppercase; border: 0; padding: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .filtros-pie button:hover { background: var(--acento); }
+    .filtros + .herramientas { margin-top: 16px; }
+    @media (max-width: 640px) {
+      .filtros .grupo { grid-template-columns: minmax(0, 1fr); }
+      .filtros .nombre { border-right: 0; border-bottom: 1px solid var(--tinta); }
+      .filtros .chips button { padding: 8px 10px; }
+    }
   </style>
   <script type="importmap">
     {
@@ -46,12 +68,16 @@
 
   <main class="envoltorio">
     <section class="portada">
-      <h1>Herramientas libres para diseñadores <span>de barrio</span></h1>
-      <p>Pequeñas aplicaciones que funcionan en el navegador para resolver problemas de taller: metes las medidas y te llevas el archivo listo para la máquina.</p>
+      <h1>Herramientas libres para diseñar <span>en el FabLab</span></h1>
+      <p>Pequeñas aplicaciones para el taller que funcionan en el navegador. Cada una resuelve una cosa: unas generan piezas y productos listos para la máquina, otras crean útiles para fabricar (plantillas, guías, pruebas de ajuste) y otras revisan tus archivos antes de mandarlos a cortar o imprimir.</p>
+    </section>
+
+    <section class="filtros" id="filtros" aria-label="Filtrar herramientas" hidden>
+      <div class="filtros-pie"><span id="cuenta" aria-live="polite"></span><button type="button" id="limpiar" hidden>Quitar filtros</button></div>
     </section>
 
     <section class="herramientas" aria-label="Herramientas">
-      <a class="ficha" href="cajas/">
+      <a class="ficha" href="cajas/" data-especialidad="producto visual interiores" data-tecnologia="laser" data-tipologia="objeto">
         <div class="num"><span>01 · Corte láser</span><span>SVG · DXF</span></div>
         <div class="caja3d" id="caja3d"><svg viewBox="0 0 200 120" aria-hidden="true">
           <g stroke="#000" stroke-width="2" stroke-linejoin="round">
@@ -63,7 +89,7 @@
         <h3>Cajas con pestañas</h3>
         <p>Das las medidas exteriores de la caja y el grosor del material, y descargas el despiece en SVG o DXF para corte láser, con la caja montada en 3D para comprobarla.</p>
       </a>
-      <a class="ficha" href="revisa-stl/">
+      <a class="ficha" href="revisa-stl/" data-especialidad="producto visual interiores moda" data-tecnologia="impresion3d" data-tipologia="evaluacion">
         <div class="num"><span>02 · Impresión 3D</span><span>STL</span></div>
         <div class="caja3d" id="stl3d"><span class="etiqueta">× Malla abierta</span><svg viewBox="0 0 200 120" aria-hidden="true">
           <g stroke="#000" stroke-width="2" stroke-linejoin="round">
@@ -90,5 +116,6 @@
   </footer>
   <noscript><style>.caja3d svg { visibility: visible; } .caja3d .etiqueta { display: none; }</style></noscript>
   <script type="module" src="portada.js?v=2"></script>
+  <script type="module" src="filtros.js"></script>
 </body>
 </html>
