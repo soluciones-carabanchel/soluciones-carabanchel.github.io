@@ -194,17 +194,19 @@
       <table class="tabla" id="tabla"></table>
 
     <details class="notas" id="como-se-usa">
-      <summary>Cómo usar el archivo en el FabLab</summary>
+      <summary>Cómo se usa</summary>
       <ul>
+        <li><b>Medidas</b>: por defecto son exteriores, con el grosor de las paredes incluido. Con el botón ⇄ junto a «Medidas» pasas a <b>interiores</b> (el hueco útil) y la caja se calcula sumando el grosor. Abajo, en las cifras, ves siempre las dos.</li>
+        <li><b>Material y coste</b>: con un material rígido del FabLab (maderas y metacrilatos; los cartones no se ofrecen), el grosor es el suyo y se calcula lo que cuesta con los precios de venta del curso 26/27. Se cobra siempre la plancha entera, aunque sobre material; por eso se elige la plancha más barata para tu caja (puedes elegir otra en «Plancha que se compra»). Con «Otra medida» o «Retal o material propio» no hay coste y el grosor lo escribes tú.</li>
+        <li><b>Ancho de pestaña</b>: lo recomendable es unas 3 veces el grosor (al elegir material se propone solo); no bajes de 2 veces (2,5 en metacrilato) ni pases de 5. <b>Aprox.</b> (por defecto): cada borde se divide en un número impar de pestañas iguales y su ancho se ajusta para llenar el borde. <b>Exacta</b> (botón ⇄ junto al nombre): las pestañas miden justo lo que pones y lo que sobra se reparte entre las dos de los extremos, que salen algo más largas.</li>
+        <li><b>Textos grabados</b>: cada pieza lleva grabado su nombre (quita la casilla si no quieres ninguno). Pulsa una pieza en el plano para escribir otro texto, cambiar su tamaño, su posición y su giro; la posición y el giro son respecto a la pieza montada. «Aplicar a todas las piezas» copia tamaño, posición y giro a las demás, y cada una conserva su texto. El editor se puede arrastrar por su cabecera para ver el plano entero.</li>
+        <li><b>Kerf</b>: es el grosor del corte del láser; se compensa para que las piezas salgan a medida y las pestañas encajen. Antes de cortar la caja, en <b>Máquina</b> descarga la <b>pieza de prueba de kerf</b>: tres esquinas pequeñas, sin marco, con tu kerf y 0,05 mm menos y más, grabado en cada pieza. Córtala en un retal, monta cada pareja y pon el kerf de la que encaje justa.</li>
         <li><b>SVG</b>: ábrelo en Illustrator; se abre a escala real (mm) y con capas separadas por color, según las plantillas del FabLab.</li>
         <li><b>DXF</b>: para Rhino, AutoCAD u otros programas. Trae tres capas (CORTE_EXTERIOR, GRABADO_VECTORIAL y MARCO) con su color asignado y las líneas en color «por capa». Está en milímetros: si el programa pregunta las unidades al importar, elige mm.</li>
-        <li><b>Verde</b>: corte exterior. <b>Rojo</b>: grabado vectorial de los nombres (desactívalo si no lo quieres). <b>Magenta</b>: marco de la plancha, no se corta.</li>
+        <li><b>Colores</b>: <b>verde</b>, corte exterior; <b>rojo</b>, grabado vectorial de los textos; <b>magenta</b>, marco de la plancha, que no se corta. Si hay más de una plancha, se descarga un archivo por plancha.</li>
         <li>Las piezas se colocan juntas en una esquina para dejar libre el retal más grande posible, que podrás aprovechar para otro trabajo.</li>
-        <li><b>Material y coste</b>: con un material rígido del FabLab (maderas y metacrilatos; los cartones no se ofrecen), el grosor es el suyo y se calcula lo que cuesta con los precios de venta del curso 26/27. Se cobra siempre la plancha entera, aunque sobre material; por eso se elige la plancha más barata para tu caja (puedes elegir otra en «Plancha que se compra»). Con «Otra medida» o «Retal o material propio» no hay coste.</li>
-        <li><b>Ancho de pestaña</b>: lo recomendable es unas 3 veces el grosor (al elegir material se propone solo); no bajes de 2 veces (2,5 en metacrilato) ni pases de 5. <b>Aprox.</b> (por defecto): cada borde se divide en un número impar de pestañas iguales y su ancho se ajusta para llenar el borde. <b>Exacta</b> (botón ⇄ junto al nombre): las pestañas miden justo lo que pones y lo que sobra se reparte entre las dos de los extremos, que salen algo más largas.</li>
-        <li>Haz primero una prueba de kerf: en <b>Máquina</b>, descarga la <b>pieza de prueba</b> (tres esquinas pequeñas, sin marco, para cortar en un retal), monta cada pareja y pon el kerf de la que encaje justa.</li>
-        <li>Las medidas son exteriores: el hueco interior útil aparece arriba como «interior».</li>
-        <li><b>Montada en 3D</b>: la ventanita de la esquina muestra la caja montada con sus medidas reales (sin kerf). Amplíala para girarla y mover el deslizador de despiece y ver cómo encajan las pestañas.</li>
+        <li><b>Guardar y compartir</b>: la caja queda en la dirección de la página. «Copiar enlace» (en la barra de descargas) copia un enlace que abre la misma caja, con sus textos; mándaselo a quien quieras o guárdalo. Además, este navegador recuerda la última caja; «Empezar de cero» vuelve a la de ejemplo.</li>
+        <li><b>Montada en 3D</b>: la ventanita muestra la caja montada con sus medidas reales (sin kerf) y con el aspecto del material elegido. Muévela por su cabecera y cambia su tamaño arrastrando los bordes. Amplíala para girarla y mover el deslizador de despiece y ver cómo encajan las pestañas.</li>
       </ul>
     </details>
     </div>
