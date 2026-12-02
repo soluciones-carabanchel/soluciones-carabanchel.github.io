@@ -28,7 +28,7 @@ export const MATERIALES = [
   { id: 'mdf16', tipo: 'Madera', nombre: 'MDF 16 mm', grosor: 16, formatos: [f(1220, 610, 11.5), f(1220, 1220, 23), f(1220, 1830, 34.5), f(1220, 2440, 46)] },
   { id: 'mdf22', tipo: 'Madera', nombre: 'MDF 22 mm', grosor: 22, formatos: [f(1220, 610, 16), f(1220, 1220, 32), f(1220, 1830, 48), f(1220, 2440, 63.5)] },
   { id: 'mdf30', tipo: 'Madera', nombre: 'MDF 30 mm', grosor: 30, formatos: [f(1220, 610, 22), f(1220, 1220, 43.5), f(1220, 1830, 65), f(1220, 2440, 87)] },
-  { id: 'chopo5', tipo: 'Madera', nombre: 'Contrachapado de chopo 5 mm', grosor: 5, formatos: [f(600, 300, 4), f(600, 1000, 7), f(1220, 610, 8.5), f(1220, 1220, 17), f(1220, 1830, 25), f(1220, 2440, 33.5)] },
+  { id: 'chopo5', tipo: 'Madera', nombre: 'Contrachapado de chopo 5 mm', grosor: 5, formatos: [f(600, 300, 4), f(1220, 610, 8.5), f(1220, 1220, 17), f(1220, 1830, 25), f(1220, 2440, 33.5)] },
   { id: 'chopo15', tipo: 'Madera', nombre: 'Contrachapado de chopo 15 mm', grosor: 15, formatos: [f(1220, 610, 18), f(1220, 1220, 36), f(1220, 1830, 54.5), f(1220, 2440, 73)] },
   { id: 'chopo18', tipo: 'Madera', nombre: 'Contrachapado de chopo 18 mm', grosor: 18, formatos: [f(1220, 610, 21.5), f(1220, 1220, 43), f(1220, 1830, 65), f(1220, 2440, 86.5)] },
   { id: 'abedul9', noLaser: true, tipo: 'Madera', nombre: 'Contrachapado de abedul 9 mm', grosor: 9, formatos: [f(1250, 625, 22.5), f(1250, 1250, 45), f(1250, 1875, 67), f(1250, 2500, 87.5)] },
