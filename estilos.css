@@ -109,7 +109,8 @@ h3 { font-size: 24px; }
 .visor { position: relative; flex-grow: 1; padding: 16px; min-height: 420px; display: flex; flex-direction: column; gap: 12px; }
 
 .ventana3d {
-  position: absolute; right: 16px; top: 16px; width: min(460px, 55%);
+  /* Algo separada de la esquina, montada sobre los mensajes y el plano: así se ve que flota por encima. */
+  position: absolute; right: 40px; top: 38px; width: min(460px, 55%);
   background: var(--gris); border: var(--raya); display: flex; flex-direction: column; z-index: 2;
 }
 .ventana3d .zona-cab { background: var(--papel); padding: 4px 4px 4px 10px; font-size: 11px; }
