@@ -39,9 +39,8 @@
     .filtros .chips { display: flex; flex-wrap: wrap; }
     .filtros .chips button { border: 0; border-right: var(--raya); background: var(--papel); color: var(--tinta); padding: 8px 14px; font: 500 14px var(--texto); cursor: pointer; }
     .filtros .chips button small { font: 11px var(--mono); margin-left: 4px; }
-    .filtros .chips button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--acento); }
+    .filtros .chips button:hover:not([aria-pressed="true"]) { background: var(--acento); }
     .filtros .chips button[aria-pressed="true"] { background: var(--tinta); color: var(--papel); }
-    .filtros .chips button:disabled { color: var(--suave); cursor: default; background: repeating-linear-gradient(135deg, transparent 0 6px, var(--gris) 6px 12px); }
     .filtros-pie { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 14px; font: 12px var(--mono); }
     .filtros-pie button { font: 600 12px var(--mono); text-transform: uppercase; border: 0; padding: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .filtros-pie button:hover { background: var(--acento); }

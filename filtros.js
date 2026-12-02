@@ -3,7 +3,8 @@
 // (varios separados por espacios). Dentro de una taxonomía los valores marcados
 // suman (uno u otro); entre taxonomías restringen (uno y otro).
 // Los filtros marcados se guardan en la dirección (?tecnologia=laser) para poder compartirla.
-// Para añadir un valor nuevo basta con ponerlo aquí y en las fichas que lo usen.
+// Solo se muestran los valores que tiene alguna herramienta: el resto espera «en el banquillo»
+// y aparece solo en cuanto una ficha lo use.
 
 const TAXONOMIAS = [
   { clave: 'especialidad', nombre: 'Especialidad', valores: {
@@ -52,11 +53,10 @@ for (const t of TAXONOMIAS) {
   chips.className = 'chips';
   for (const [v, texto] of Object.entries(t.valores)) {
     const n = fichas.filter((f) => valoresDe(f, t.clave).includes(v)).length;
+    if (n === 0) continue; // en el banquillo
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.valor = v;
-    b.disabled = n === 0;
-    b.title = n === 0 ? 'Todavía no hay herramientas' : '';
     b.innerHTML = `${texto}<small>${n}</small>`;
     b.addEventListener('click', () => {
       const s = marcados[t.clave];
