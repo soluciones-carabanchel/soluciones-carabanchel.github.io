@@ -477,6 +477,25 @@ function guardarRotulo() {
   $('tamTexto').placeholder = t ? fmt(t.auto) : 'auto';
 }
 
+// Lleva el tamaño, la posición y el giro de la pieza que se edita a todas las demás.
+// El texto de cada pieza no se toca.
+$('aplicarTodas').addEventListener('click', () => {
+  if (!editando) return;
+  const r = rotulos[editando] ?? {};
+  const nombres = new Set(dibujos.flatMap((d) => d.piezas.map((p) => p.nombre)));
+  for (const nombre of nombres) {
+    if (nombre === editando) continue;
+    const nuevo = { ...rotulos[nombre], tam: r.tam > 0 ? r.tam : null, pos: r.pos ?? 'mc', giro: r.giro ?? 0 };
+    const porDefecto = (nuevo.texto ?? nombre) === nombre && !(nuevo.tam > 0) && nuevo.pos === 'mc' && !nuevo.giro;
+    if (porDefecto) delete rotulos[nombre];
+    else rotulos[nombre] = nuevo;
+  }
+  actualizar();
+  const b = $('aplicarTodas');
+  b.textContent = `Aplicado a ${nombres.size - 1} piezas ✓`;
+  setTimeout(() => { b.textContent = 'Aplicar a todas las piezas'; }, 1800);
+});
+
 plano.addEventListener('click', (e) => {
   const zona = e.target.closest?.('.zonas-texto rect');
   if (zona) abrirEditor(zona.dataset.pieza);
