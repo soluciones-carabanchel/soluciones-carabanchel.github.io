@@ -422,17 +422,54 @@ function textoDe(nombre) {
   return null;
 }
 
+// Si se ha arrastrado el editor, se queda donde se dejó (también al pasar a otra pieza)
+// hasta que se hace doble clic en su cabecera.
+let editorMovido = null; // { left, top } dentro del visor
+
 function colocarEditor() {
   const zona = plano.querySelector(`.zonas-texto rect[data-pieza="${CSS.escape(editando)}"]`);
   if (!zona) { cerrarEditor(); return; }
-  const caja = zona.getBoundingClientRect();
   const visor = editor.offsetParent.getBoundingClientRect();
+  if (editorMovido) { moverEditor(editorMovido.left, editorMovido.top, visor); return; }
+  const caja = zona.getBoundingClientRect();
   const ancho = editor.offsetWidth;
   const left = Math.max(16, Math.min(visor.width - ancho - 16, caja.left - visor.left + caja.width / 2 - ancho / 2));
   // Debajo de la pieza si hay sitio; si no, encima.
   let top = caja.bottom - visor.top + 6;
   if (top + editor.offsetHeight > visor.height) top = Math.max(0, caja.top - visor.top - editor.offsetHeight - 6);
   Object.assign(editor.style, { left: `${left}px`, top: `${top}px` });
+}
+
+/** Coloca el editor en (left, top) sin que se salga del visor. */
+function moverEditor(left, top, visor = editor.offsetParent.getBoundingClientRect()) {
+  const l = Math.max(0, Math.min(visor.width - editor.offsetWidth, left));
+  const t = Math.max(0, Math.min(visor.height - editor.querySelector('.editor-cab').offsetHeight, top));
+  Object.assign(editor.style, { left: `${l}px`, top: `${t}px` });
+  return { left: l, top: t };
+}
+
+{
+  const cab = editor.querySelector('.editor-cab');
+  let inicio = null;
+  cab.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    e.preventDefault();
+    cab.setPointerCapture(e.pointerId);
+    inicio = { x: e.clientX, y: e.clientY, left: editor.offsetLeft, top: editor.offsetTop };
+    editor.classList.add('arrastrando');
+  });
+  cab.addEventListener('pointermove', (e) => {
+    if (!inicio) return;
+    editorMovido = moverEditor(inicio.left + e.clientX - inicio.x, inicio.top + e.clientY - inicio.y);
+  });
+  const soltar = () => { inicio = null; editor.classList.remove('arrastrando'); };
+  cab.addEventListener('pointerup', soltar);
+  cab.addEventListener('pointercancel', soltar);
+  cab.addEventListener('dblclick', (e) => {
+    if (e.target.closest('button')) return;
+    editorMovido = null;
+    colocarEditor();
+  });
 }
 
 function abrirEditor(nombre) {
