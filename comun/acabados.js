@@ -78,7 +78,7 @@ const vetaChopo = () => {
   return textura('chopo', n, 240, 120, (x, y) => {
     const t = (y / n) * 16 + largo[y * n + x] * 1.2; // una veta cada ~7 mm
     const veta = 0.5 + 0.5 * Math.sin(t * Math.PI * 2);
-    return 0.95 + 0.04 * veta ** 4 + 0.03 * fino[y * n + x];
+    return 0.93 + 0.06 * veta ** 4 + 0.03 * fino[y * n + x];
   });
 };
 
@@ -101,7 +101,7 @@ export function materialesAcabado(nombre, grosor = 3) {
   switch (nombre) {
     case 'chopo':
       return {
-        cara: fisico({ color: '#ffe9c4', map: vetaChopo(), roughness: 0.75 }),
+        cara: fisico({ color: '#f3d6a4', map: vetaChopo(), roughness: 0.75 }),
         canto: fisico({ color: '#b07d4c', map: capasChopo(), roughness: 0.9 }),
         arista: '#5a3d22',
       };
