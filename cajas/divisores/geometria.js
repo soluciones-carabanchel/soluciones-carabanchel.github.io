@@ -231,10 +231,11 @@ export function piezasConDivisores(cfg) {
   // En frente y trasera la x de la pieza es la X de la caja; en los laterales, la Y.
   // En todas, el suelo de la pieza es y = 0 y el divisor arranca en y = t (sobre el fondo).
   const caja = conAgujeros(piezasCaja(c), paredes, fondo, t, k);
+  const kd = cfg.kerfDivisores ?? k; // los divisores de otro material tienen su propio kerf
   const piezas = divisores.map((d) => ({
     nombre: d.nombre, w: d.w, h: d.h, posTexto: d.posTexto, divisor: true,
-    contorno: compensarKerf(d.contorno, k),
-    agujeros: d.agujeros.map((a) => agujero(a.s, a.a, a.ancho, a.b - a.a, k)),
+    contorno: compensarKerf(d.contorno, kd),
+    agujeros: d.agujeros.map((a) => agujero(a.s, a.a, a.ancho, a.b - a.a, kd)),
   }));
   return [...caja, ...piezas];
 }

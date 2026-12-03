@@ -23,7 +23,7 @@ export default {
   titulo: 'Caja con divisores',
   archivo: 'caja-divisores',
   memoria: 'cajas-divisores:ultima',
-  campos: ['rejilla', 'rebaje', 'montaje', 'fondoEnc', 'materialDiv', 'grosorDiv'],
+  campos: ['rejilla', 'rebaje', 'montaje', 'fondoEnc', 'materialDiv', 'grosorDiv', 'kerfDiv'],
 
   leer(f, v) {
     const md = materialDivisores(f);
@@ -39,6 +39,8 @@ export default {
       materialDiv: md.id,
       materialDivisores: md.material ?? null,
       grosorDivisores: grosorDiv > 0 ? grosorDiv : 0,
+      // kerf propio si van en otras planchas; si no, el de la caja (undefined)
+      kerfDivisores: md.id !== 'igual' && v('kerfDiv') >= 0 ? v('kerfDiv') : undefined,
     };
   },
 
@@ -57,7 +59,7 @@ export default {
     return [
       { titulo: 'Caja', archivo: 'caja', piezas: piezas.filter((p) => !p.divisor), cfg },
       { titulo: `Divisores (${nombre})`, archivo: 'divisores', piezas: piezas.filter((p) => p.divisor),
-        cfg: { ...cfg, material: cfg.materialDivisores, grosor: td } },
+        cfg: { ...cfg, material: cfg.materialDivisores, grosor: td, kerf: cfg.kerfDivisores ?? cfg.kerf } },
     ];
   },
 
@@ -103,9 +105,20 @@ export default {
     for (const m of materialesLaser().filter((x) => x.tipo !== 'Cartón')) (grupos[m.tipo] ??= []).push(m);
     $('materialDiv').innerHTML = '<option value="igual">Igual que la caja</option><option value="propio">Retal o material propio (sin coste)</option>' +
       Object.entries(grupos).map(([tipo, ms]) => `<optgroup label="${tipo}">` + ms.map((m) => `<option value="${m.id}">${m.nombre}</option>`).join('') + '</optgroup>').join('');
-    const verGrosor = () => { $('campoGrosorDiv').hidden = $('materialDiv').value !== 'propio'; };
-    $('materialDiv').addEventListener('change', verGrosor);
-    verGrosor();
+    // Con otro material, grosor y kerf propios: el grosor lo fija el material salvo en un retal.
+    const verMaterial = () => {
+      const md = materialDivisores(new FormData(form));
+      $('filaMaterialDiv').hidden = md.id === 'igual';
+      const g = form.elements.grosorDiv;
+      g.readOnly = !!md.material;
+      if (md.material) g.value = md.material.grosor;
+      $('notaMaterialDiv').textContent = md.id === 'igual' ? 'Igual que la caja: van en las mismas planchas.'
+        : md.material ? 'Van en sus propias planchas, con su coste y su kerf (el de la caja está en Máquina).'
+          : 'Retal o material propio, sin coste: pon su grosor real y su kerf.';
+    };
+    $('materialDiv').addEventListener('change', verMaterial);
+    verMaterial();
+    this.verMaterial = verMaterial;
 
     form.elements.rejilla.value = rejillaATexto(rejillaIgual(3, 2));
     editor = crearEditor({
@@ -135,6 +148,8 @@ export default {
   /** Cada vez que cambia algo: el editor se dibuja con las medidas de la caja. */
   alActualizar(cfg) {
     $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = cfg.montaje !== 'encajados'; // por si viene de un enlace
+    this.verMaterial?.();
+    $('altoDiv').value = Number(medidasRejilla(cfg).altoDivisor.toFixed(1));
     if (!editor) return;
     const t = cfg.grosor;
     if (rejillaATexto(editor.rejilla()) !== rejillaATexto(cfg.rejilla)) editor.poner(cfg.rejilla); // viene de un enlace
