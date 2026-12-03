@@ -15,23 +15,6 @@
     .portada { padding: 40px 0 8px; }
     .portada h1 span { background: var(--acento); padding: 0 .08em; }
     .portada p { font-size: 19px; max-width: 640px; margin: 0; }
-    .herramientas { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); margin-top: 32px; border-top: var(--raya); border-left: var(--raya); }
-    .ficha { border-right: var(--raya); border-bottom: var(--raya); display: flex; flex-direction: column; text-decoration: none; color: inherit; background: var(--papel); }
-    .ficha .num { font: 600 12px var(--mono); text-transform: uppercase; padding: 8px 14px; border-bottom: var(--raya); display: flex; justify-content: space-between; }
-    .ficha svg { width: 100%; height: 140px; padding: 12px; }
-    .caja3d { position: relative; height: 200px; border-bottom: var(--raya); background: #fff; }
-    .caja3d .etiqueta { position: absolute; left: 10px; bottom: 10px; z-index: 1; background: var(--papel); color: var(--error); border: 1.5px solid var(--error); font: 600 11px var(--mono); text-transform: uppercase; padding: 2px 6px; }
-    .caja3d.sin3d .etiqueta { display: none; }
-    .caja3d svg { height: 100%; visibility: hidden; } /* el dibujo solo se ve si no hay 3D */
-    .caja3d.sin3d svg { visibility: visible; }
-    .lienzo-portada { width: 100%; height: 100%; pointer-events: none; }
-    .ficha h3 { margin: 12px 14px 4px; }
-    .ficha p { margin: 0 14px 14px; }
-    a.ficha:hover { background: var(--acento); }
-    .ficha.proxima { justify-content: center; padding: 20px; color: var(--suave); }
-    .ficha.proxima h3, .ficha.proxima p { margin-left: 0; margin-right: 0; }
-    .ficha[hidden] { display: none; }
-    .ficha .etiquetas { margin: auto 0 0; padding: 8px 14px; border-top: 1px solid var(--tinta); font: 11px/1.5 var(--mono); text-transform: uppercase; }
     /* Filtros: una fila por taxonomía; dentro de una fila suma (o), entre filas restringe (y) */
     .filtros { margin-top: 32px; border: var(--raya); }
     .filtros .grupo { display: grid; grid-template-columns: 150px minmax(0, 1fr); border-bottom: var(--raya); }
@@ -77,8 +60,8 @@
     </section>
 
     <section class="herramientas" aria-label="Herramientas">
-      <a class="ficha" href="cajas/" data-especialidad="producto visual interiores" data-tecnologia="laser" data-tipologia="objeto">
-        <div class="num"><span>01 · Corte láser</span><span>SVG · DXF</span></div>
+      <a class="ficha familia" href="cajas/" data-especialidad="producto visual interiores" data-tecnologia="laser" data-tipologia="objeto">
+        <div class="num"><span>01 · Corte láser</span><span>Familia · 2 apps</span></div>
         <div class="caja3d" id="caja3d"><svg viewBox="0 0 200 120" aria-hidden="true">
           <g stroke="#000" stroke-width="2" stroke-linejoin="round">
             <path d="M50 38 l30 -22 h90 l-30 22 z" fill="#ffffff"/>
@@ -86,8 +69,9 @@
             <path d="M50 38 h90 v6 h-6 v12 h6 v12 h-6 v12 h6 v22 h-90 v-6 h6 v-12 h-6 v-12 h6 v-12 h-6 z" fill="#ffffff"/>
           </g>
         </svg></div>
-        <h3>Cajas con pestañas</h3>
-        <p>Das las medidas exteriores de la caja y el grosor del material, y descargas el despiece en SVG o DXF para corte láser, con la caja montada en 3D para comprobarla.</p>
+        <h3>Cajas</h3>
+        <p>Cajas para corte láser a partir de sus medidas y el grosor del material: despiece en SVG o DXF y la caja montada en 3D. Elige el tipo de caja:</p>
+        <ul class="miembros"><li>Con pestañas</li><li>Con divisores</li></ul>
       </a>
       <a class="ficha" href="revisa-stl/" data-especialidad="producto visual interiores moda" data-tecnologia="impresion3d" data-tipologia="evaluacion">
         <div class="num"><span>02 · Impresión 3D</span><span>STL</span></div>
@@ -102,19 +86,6 @@
         </svg></div>
         <h3>Revisa STL</h3>
         <p>Sube tu STL y te dice si se puede imprimir en las impresoras del FabLab: malla cerrada, peso, dónde cabe, paredes finas, soportes y modo vaso, con una horquilla de material y tiempo.</p>
-      </a>
-      <a class="ficha" href="cajas/divisores/" data-especialidad="producto visual interiores" data-tecnologia="laser" data-tipologia="objeto">
-        <div class="num"><span>03 · Corte láser</span><span>SVG · DXF</span></div>
-        <div class="caja3d sin3d"><svg viewBox="0 0 200 120" aria-hidden="true">
-          <g stroke="#000" stroke-width="2" stroke-linejoin="round">
-            <path d="M45 22 h120 l-25 28 h-120 z" fill="#d6d6cf"/>
-            <path d="M58 36 h96 M85 22 l-25 28 M125 22 l-25 28" stroke="#ff2e93" stroke-width="5" stroke-linecap="butt"/>
-            <path d="M140 50 l25 -28 v62 l-25 28 z" fill="#ffffff"/>
-            <path d="M20 50 h120 v62 h-120 z" fill="#ffffff"/>
-          </g>
-        </svg></div>
-        <h3>Cajas con divisores</h3>
-        <p>Una caja abierta con compartimentos: los repartes a mano sobre la planta, en L o como quieras, y eliges si los divisores van sueltos o encajados, y de qué material.</p>
       </a>
       <div class="ficha proxima">
         <h3>Próximamente</h3>
