@@ -626,9 +626,11 @@ const MEMORIA = familia.memoria ?? 'cajas:ultima';
 let porDefecto = null; // la caja de ejemplo, para no repetir en el enlace lo que no cambia
 let enlaceActual = '';
 
+const esCasilla = (k) => form.elements[k]?.type === 'checkbox';
+
 function estado() {
   const f = new FormData(form);
-  return Object.fromEntries(CAMPOS.map((k) => [k, k === 'etiquetas' ? (f.get(k) === 'on' ? 'si' : 'no') : String(f.get(k) ?? (k === 'formato' ? 'auto' : ''))]));
+  return Object.fromEntries(CAMPOS.map((k) => [k, esCasilla(k) ? (f.get(k) === 'on' ? 'si' : 'no') : String(f.get(k) ?? (k === 'formato' ? 'auto' : ''))]));
 }
 
 function recordar() {
@@ -653,7 +655,7 @@ function cargar(texto) {
   }
   for (const k of CAMPOS) {
     if (!p.has(k) || k === 'material' || k === 'formato') continue;
-    if (k === 'etiquetas') el.etiquetas.checked = p.get(k) === 'si';
+    if (esCasilla(k)) el[k].checked = p.get(k) === 'si';
     else el[k].value = p.get(k);
   }
   try { Object.assign(rotulos, JSON.parse(p.get('textos') ?? '{}')); } catch { /* textos estropeados: se ignoran */ }

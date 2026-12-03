@@ -23,7 +23,7 @@ export default {
   titulo: 'Caja con divisores',
   archivo: 'caja-divisores',
   memoria: 'cajas-divisores:ultima',
-  campos: ['rejilla', 'rebaje', 'montaje', 'materialDiv', 'grosorDiv'],
+  campos: ['rejilla', 'rebaje', 'montaje', 'fondoEnc', 'materialDiv', 'grosorDiv'],
 
   leer(f, v) {
     const md = materialDivisores(f);
@@ -34,6 +34,8 @@ export default {
       rejilla: rejillaDeTexto(f.get('rejilla')) ?? rejillaIgual(3, 2),
       rebaje: v('rebaje') > 0 ? v('rebaje') : 0,
       montaje: f.get('montaje') === 'encajados' ? 'encajados' : 'sueltos',
+      // espigas abajo que atraviesan el fondo (solo con los divisores encajados)
+      fondoEncajado: f.get('montaje') === 'encajados' && f.get('fondoEnc') === 'on',
       materialDiv: md.id,
       materialDivisores: md.material ?? null,
       grosorDivisores: grosorDiv > 0 ? grosorDiv : 0,
@@ -125,11 +127,14 @@ export default {
     };
     pestanas.forEach((b) => b.addEventListener('click', () => ver(b.dataset.vista)));
     ver('editor');
-    form.elements.montaje.forEach?.((r) => r.addEventListener('change', verGrosor));
+    const verFondo = () => { $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = form.elements.montaje.value !== 'encajados'; };
+    form.elements.montaje.forEach((r) => r.addEventListener('change', verFondo));
+    verFondo();
   },
 
   /** Cada vez que cambia algo: el editor se dibuja con las medidas de la caja. */
   alActualizar(cfg) {
+    $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = cfg.montaje !== 'encajados'; // por si viene de un enlace
     if (!editor) return;
     const t = cfg.grosor;
     if (rejillaATexto(editor.rejilla()) !== rejillaATexto(cfg.rejilla)) editor.poner(cfg.rejilla); // viene de un enlace
