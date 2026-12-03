@@ -361,9 +361,9 @@ a.ficha:hover { background: var(--acento); }
 .ficha[hidden] { display: none; }
 .ficha .etiquetas { margin: auto 0 0; padding: 8px 14px; border-top: 1px solid var(--tinta); font: 11px/1.5 var(--mono); text-transform: uppercase; }
 
-/* Ficha de una familia de apps (lleva a una página para elegir una): cabecera rayada a 45°
+/* Ficha de una familia de apps (lleva a una página para elegir una): cabecera rayada en gris a 45°
    y, al pie, las apps que la forman. */
-.ficha.familia .num { background: repeating-linear-gradient(-45deg, transparent 0 7px, rgba(255, 46, 147, .3) 7px 8.5px), var(--papel); }
+.ficha.familia .num { background: repeating-linear-gradient(-45deg, transparent 0 7px, rgba(0, 0, 0, .16) 7px 8.5px), var(--papel); }
 .ficha .miembros { list-style: none; margin: 0 14px 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .ficha .miembros li { font: 600 12px var(--mono); border: 1.5px solid var(--tinta); padding: 3px 8px; }
 .ficha .miembros li::before { content: '→ '; }
