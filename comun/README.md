@@ -49,6 +49,8 @@ Prueba: [`prueba-visor3d.html`](https://soluciones-carabanchel.github.io/comun/p
      },                                // el grosor crece en el sentido u × v
      color: '#c9a77c',                 // opcional (por defecto, DM)
      acabado: 'mdf',                   // opcional, en lugar de color (ver abajo)
+     despiece: [0, 0, 1],              // opcional: hacia dónde sale al despiezar (por defecto,
+                                       // en el sentido de su grosor, hacia fuera del conjunto)
    }
    ```
 
