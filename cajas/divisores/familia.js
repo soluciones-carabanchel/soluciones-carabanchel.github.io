@@ -3,7 +3,8 @@
 // compartimentos. Los divisores pueden ser de otro material que la caja: entonces
 // van en sus propias planchas y con su propio coste.
 
-import { piezasConDivisores, ensamblarConDivisores, medidasRejilla, resumenDivisores, grosorDivisores } from './geometria.js';
+import { piezasConDivisores, ensamblarConDivisores, medidasRejilla, resumenDivisores, grosorDivisores, pestanaDivisores } from './geometria.js';
+import { kerfsDePrueba, fmtKerf } from '../prueba-kerf.js';
 import { rejillaIgual, rejillaATexto, rejillaDeTexto, huecosDe } from './rejilla.js';
 import { crearEditor } from './editor.js';
 import { MATERIALES, MAQUINAS, materialesLaser, aspectoDe } from '../../comun/materiales.js';
@@ -19,11 +20,15 @@ function materialDivisores(f) {
   return m ? { id, material: m } : { id: 'igual' };
 }
 
+/** La configuración vista desde los divisores: su material, grosor, pestaña y kerf. */
+const cfgDivisores = (cfg) => ({ ...cfg, material: cfg.materialDivisores, grosor: grosorDivisores(cfg),
+  pestana: pestanaDivisores(cfg), kerf: cfg.kerfDivisores ?? cfg.kerf });
+
 export default {
   titulo: 'Caja con divisores',
   archivo: 'caja-divisores',
   memoria: 'cajas-divisores:ultima',
-  campos: ['rejilla', 'rebaje', 'montaje', 'materialDiv', 'grosorDiv'],
+  campos: ['rejilla', 'rebaje', 'montaje', 'fondoEnc', 'materialDiv', 'grosorDiv', 'pestanaDiv', 'kerfDiv'],
 
   leer(f, v) {
     const md = materialDivisores(f);
@@ -34,9 +39,14 @@ export default {
       rejilla: rejillaDeTexto(f.get('rejilla')) ?? rejillaIgual(3, 2),
       rebaje: v('rebaje') > 0 ? v('rebaje') : 0,
       montaje: f.get('montaje') === 'encajados' ? 'encajados' : 'sueltos',
+      // espigas abajo que atraviesan el fondo (solo con los divisores encajados)
+      fondoEncajado: f.get('montaje') === 'encajados' && f.get('fondoEnc') === 'on',
       materialDiv: md.id,
       materialDivisores: md.material ?? null,
       grosorDivisores: grosorDiv > 0 ? grosorDiv : 0,
+      // pestaña y kerf propios si van en otras planchas; si no, los de la caja (undefined)
+      pestanaDivisores: md.id !== 'igual' && v('pestanaDiv') > 0 ? v('pestanaDiv') : undefined,
+      kerfDivisores: md.id !== 'igual' && v('kerfDiv') >= 0 ? v('kerfDiv') : undefined,
     };
   },
 
@@ -55,7 +65,7 @@ export default {
     return [
       { titulo: 'Caja', archivo: 'caja', piezas: piezas.filter((p) => !p.divisor), cfg },
       { titulo: `Divisores (${nombre})`, archivo: 'divisores', piezas: piezas.filter((p) => p.divisor),
-        cfg: { ...cfg, material: cfg.materialDivisores, grosor: td } },
+        cfg: cfgDivisores(cfg) },
     ];
   },
 
@@ -95,15 +105,40 @@ export default {
     return [...grupos].map(([k, ns]) => `<tr><td>Divisor${ns.length > 1 ? 'es' : ''} ${ns.join(', ')}</td><td class="num">${k}</td><td class="num">${ns.length}</td></tr>`).join('');
   },
 
-  iniciar({ form, actualizar }) {
+  iniciar({ form, actualizar, leer, descargarPrueba }) {
     // Materiales de los divisores: los mismos que la caja, más «igual que la caja».
     const grupos = {};
     for (const m of materialesLaser().filter((x) => x.tipo !== 'Cartón')) (grupos[m.tipo] ??= []).push(m);
     $('materialDiv').innerHTML = '<option value="igual">Igual que la caja</option><option value="propio">Retal o material propio (sin coste)</option>' +
       Object.entries(grupos).map(([tipo, ms]) => `<optgroup label="${tipo}">` + ms.map((m) => `<option value="${m.id}">${m.nombre}</option>`).join('') + '</optgroup>').join('');
-    const verGrosor = () => { $('campoGrosorDiv').hidden = $('materialDiv').value !== 'propio'; };
-    $('materialDiv').addEventListener('change', verGrosor);
-    verGrosor();
+    // Con otro material: grosor y pestaña propios aquí, y kerf y prueba de kerf propios en
+    // Máquina. El grosor lo fija el material, salvo en un retal.
+    const verMaterial = () => {
+      const md = materialDivisores(new FormData(form));
+      const otro = md.id !== 'igual';
+      $('filaMaterialDiv').hidden = !otro;
+      $('campoKerfDiv').hidden = $('pruebaDiv').hidden = $('notaPruebaDiv').hidden = !otro;
+      $('filaKerf').classList.toggle('dos', !otro);
+      $('nombreKerf').textContent = otro ? 'Kerf caja' : 'Kerf';
+      $('nombrePrueba').textContent = otro ? 'Prueba de kerf · caja' : 'Pieza de prueba de kerf';
+      const g = form.elements.grosorDiv;
+      g.readOnly = !!md.material;
+      if (md.material) g.value = md.material.grosor;
+      $('notaMaterialDiv').textContent = !otro ? 'Igual que la caja: van en las mismas planchas.'
+        : md.material ? 'Van en sus propias planchas y con su coste. Su kerf está en Máquina.'
+          : 'Retal o material propio, sin coste: pon su grosor real. Su kerf está en Máquina.';
+    };
+    $('materialDiv').addEventListener('change', () => {
+      verMaterial();
+      const td = parseFloat(form.elements.grosorDiv.value);
+      if (td > 0) form.elements.pestanaDiv.value = Math.round(3 * td); // recomendado: unas 3 veces el grosor
+      actualizar();
+    });
+    verMaterial();
+    const prueba = (formato, tipo) => descargarPrueba(formato, tipo, cfgDivisores(leer()));
+    $('pruebaDivSVG').addEventListener('click', () => prueba('svg', 'image/svg+xml'));
+    $('pruebaDivDXF').addEventListener('click', () => prueba('dxf', 'application/dxf'));
+    this.verMaterial = verMaterial;
 
     form.elements.rejilla.value = rejillaATexto(rejillaIgual(3, 2));
     editor = crearEditor({
@@ -125,11 +160,20 @@ export default {
     };
     pestanas.forEach((b) => b.addEventListener('click', () => ver(b.dataset.vista)));
     ver('editor');
-    form.elements.montaje.forEach?.((r) => r.addEventListener('change', verGrosor));
+    const verFondo = () => { $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = form.elements.montaje.value !== 'encajados'; };
+    form.elements.montaje.forEach((r) => r.addEventListener('change', verFondo));
+    verFondo();
   },
 
   /** Cada vez que cambia algo: el editor se dibuja con las medidas de la caja. */
   alActualizar(cfg) {
+    $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = cfg.montaje !== 'encajados'; // por si viene de un enlace
+    this.verMaterial?.();
+    $('altoDiv').value = Number(medidasRejilla(cfg).altoDivisor.toFixed(1));
+    if (cfg.materialDiv !== 'igual') {
+      const ks = kerfsDePrueba(cfgDivisores(cfg).kerf).map(fmtKerf).join(' · ');
+      $('notaPruebaDiv').textContent = `Prueba de los divisores: lo mismo en su material (${grosorDivisores(cfg).toLocaleString('es-ES')} mm), con kerf ${ks} mm.`;
+    }
     if (!editor) return;
     const t = cfg.grosor;
     if (rejillaATexto(editor.rejilla()) !== rejillaATexto(cfg.rejilla)) editor.poner(cfg.rejilla); // viene de un enlace

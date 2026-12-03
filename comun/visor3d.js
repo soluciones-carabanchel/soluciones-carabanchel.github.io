@@ -179,7 +179,7 @@ export function crearVisor(contenedor, opciones = {}) {
         obj = crearPieza(p, material(p.color ?? COLOR_MATERIAL), aristas ? matArista : null);
       }
       grupo.add(obj);
-      objetos.push({ obj, n: normalDe(p.colocacion) });
+      objetos.push({ obj, n: normalDe(p.colocacion), propia: p.despiece });
     }
     prepararDespiece();
     caraInterior();
@@ -279,7 +279,9 @@ export function crearVisor(contenedor, opciones = {}) {
     for (const o of objetos) {
       const c = new THREE.Box3().setFromObject(o.obj).getCenter(new THREE.Vector3());
       const hacia = c.sub(centro);
-      // Se separa en la dirección de su grosor, hacia fuera del conjunto.
+      // Una pieza puede traer su propia dirección de despiece (p. ej. divisores que salen
+      // hacia arriba); si no, se separa en la dirección de su grosor, hacia fuera del conjunto.
+      if (o.propia) { o.dir = new THREE.Vector3(...o.propia); continue; }
       let dir = o.n.clone();
       const d = dir.dot(hacia);
       if (Math.abs(d) > 1e-6) dir.multiplyScalar(Math.sign(d));

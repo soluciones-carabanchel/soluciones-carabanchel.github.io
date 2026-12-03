@@ -12,6 +12,13 @@
 .vista-plano { display: flex; flex-direction: column; gap: 12px; }
 .vista-plano[hidden], .editor[hidden] { display: none; }
 
+/* Campos fijos o calculados del apartado Divisores (rayados como el grosor de la caja). */
+.campos > label:has(input[readonly]) .nombre-fijo::after { content: ' · fijo'; font-weight: 600; }
+.campos > label:has(input[readonly]) .nombre-calculado::after { content: ' · resultado'; font-weight: 600; }
+
+/* Máquina: kerf y prueba de kerf de los divisores, solo si van en otro material. */
+.prueba-kerf[hidden], .campos > label[hidden] { display: none; }
+
 /* Editor */
 .editor { display: flex; flex-direction: column; gap: 10px; outline: 0; }
 .editor-barra { display: flex; flex-wrap: wrap; border: var(--raya); background: var(--papel); }

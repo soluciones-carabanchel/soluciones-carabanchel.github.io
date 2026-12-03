@@ -28,7 +28,7 @@
       <a class="marca" href="../../">Soluciones Carabanchel</a>
       <h1 class="titulo-app">Caja con divisores</h1>
     </div>
-    <nav><a href="../../">Herramientas</a><a href="../">Caja simple</a><a href="#como-se-usa">Cómo se usa</a></nav>
+    <nav><a href="../../">Herramientas</a><a href="../">Otras cajas</a><a href="#como-se-usa">Cómo se usa</a></nav>
   </header>
 
   <main>
@@ -63,18 +63,24 @@
           <fieldset>
             <legend>Divisores</legend>
             <label><select name="materialDiv" id="materialDiv" aria-label="Material de los divisores"></select>
-              <small>Si son de otro material, van en sus propias planchas y con su propio coste.</small>
+              <small id="notaMaterialDiv">Igual que la caja: van en las mismas planchas.</small>
             </label>
-            <div class="campos dos separado">
-              <label id="campoGrosorDiv" hidden>Grosor <span class="unidad"><input type="number" name="grosorDiv" value="3" min="0.5" step="0.1" inputmode="decimal" list="grosores"></span></label>
-              <label>Rebaje <span class="unidad"><input type="number" name="rebaje" value="0" min="0" step="1" inputmode="decimal"></span></label>
+            <div class="campos dos separado" id="filaMaterialDiv" hidden>
+              <label><span class="nombre-fijo">Grosor</span> <span class="unidad"><input type="number" name="grosorDiv" value="3" min="0.5" step="0.1" inputmode="decimal" list="grosores"></span></label>
+              <label>Pestaña <span class="unidad"><input type="number" name="pestanaDiv" value="9" min="2" step="0.5" inputmode="decimal"></span></label>
             </div>
-            <small class="nota-campo">Rebaje: cuánto quedan los divisores por debajo del borde de la caja. Con 0, llegan arriba del todo.</small>
+            <div class="campos dos separado">
+              <label>Rebaje <span class="unidad"><input type="number" name="rebaje" value="0" min="0" step="1" inputmode="decimal"></span></label>
+              <label><span class="nombre-calculado">Alto</span> <span class="unidad"><input type="number" id="altoDiv" value="77" readonly tabindex="-1" aria-label="Alto de los divisores"></span></label>
+            </div>
+            <small class="nota-campo">Rebaje: cuánto quedan los divisores por debajo del borde de la caja; con 0 llegan arriba del todo. Alto: lo que miden los divisores, sin contar espigas.</small>
             <div class="opciones separado" role="radiogroup" aria-label="Montaje de los divisores">
               <label><input type="radio" name="montaje" value="sueltos" checked> Sueltos (se sacan)</label>
               <label><input type="radio" name="montaje" value="encajados"> Encajados en las paredes</label>
             </div>
             <small class="nota-campo">Sueltos: la rejilla entra en la caja con medio milímetro de holgura. Encajados: cada divisor atraviesa la pared con una espiga y queda fijo.</small>
+            <label class="check" id="campoFondoEnc" hidden><input type="checkbox" name="fondoEnc" checked> También en el fondo</label>
+            <small class="nota-campo" id="notaFondoEnc" hidden>Cada tramo lleva una espiga abajo que atraviesa el fondo: la rejilla queda fija también por el centro. Los agujeros se ven por debajo; quítalo si quieres el fondo liso.</small>
             <input type="hidden" name="rejilla">
             <label class="check separado"><input type="checkbox" name="etiquetas" checked> Grabar un texto en cada pieza</label>
             <small class="nota-campo">Por defecto, el nombre de la pieza. En el plano, pulsa una pieza para cambiarlo.</small>
@@ -94,17 +100,24 @@
               <label>Ancho plancha <span class="unidad"><input type="number" name="planchaAncho" value="600" min="50" step="1" inputmode="decimal"></span></label>
               <label>Alto plancha <span class="unidad"><input type="number" name="planchaAlto" value="400" min="50" step="1" inputmode="decimal"></span></label>
             </div>
-            <div class="campos dos separado">
+            <div class="campos dos separado" id="filaKerf">
               <label>Separación <span class="unidad"><input type="number" name="separacion" value="3" min="0" max="20" step="0.5" inputmode="decimal"></span></label>
-              <label>Kerf <span class="unidad"><input type="number" name="kerf" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span></label>
+              <label><span id="nombreKerf">Kerf</span> <span class="unidad"><input type="number" name="kerf" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span></label>
+              <label id="campoKerfDiv" hidden title="Kerf de los divisores">Kerf div. <span class="unidad"><input type="number" name="kerfDiv" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span></label>
             </div>
             <small class="nota-campo">Separación: espacio entre piezas en la plancha. Kerf: el grosor del corte; se compensa para que las piezas salgan a medida. Si las pestañas quedan flojas, súbelo; si no entran, bájalo.</small>
             <div class="prueba-kerf separado">
-              <span>Pieza de prueba de kerf</span>
+              <span id="nombrePrueba">Pieza de prueba de kerf</span>
               <button type="button" class="boton-chico" id="pruebaSVG">↓ SVG</button>
               <button type="button" class="boton-chico" id="pruebaDXF">↓ DXF</button>
             </div>
+            <div class="prueba-kerf" id="pruebaDiv" hidden>
+              <span>Prueba de kerf · divisores</span>
+              <button type="button" class="boton-chico" id="pruebaDivSVG">↓ SVG</button>
+              <button type="button" class="boton-chico" id="pruebaDivDXF">↓ DXF</button>
+            </div>
             <small class="nota-campo" id="notaPrueba"></small>
+            <small class="nota-campo" id="notaPruebaDiv" hidden></small>
           </fieldset>
         </form>
         <div class="resumen" id="resumen"></div>

@@ -359,8 +359,7 @@ $('descargar').addEventListener('click', () => descargarTodo('svg', 'image/svg+x
 $('descargarDXF').addEventListener('click', () => descargarTodo('dxf', 'application/dxf'));
 
 // Pieza de prueba de kerf: solo las piezas, sin marco, para cortarlas en un retal.
-function descargarPrueba(formato, tipo) {
-  const cfg = leer();
+function descargarPrueba(formato, tipo, cfg = leer()) {
   const d = dibujoPruebaKerf(cfg);
   const nombre = `prueba-kerf-${cfg.material?.id ?? `${fmt(cfg.grosor)}mm`}`;
   descargar(formato === 'svg' ? aSVG(d, 'Prueba de kerf') : aDXF(d), tipo, `${nombre}.${formato}`);
@@ -626,9 +625,11 @@ const MEMORIA = familia.memoria ?? 'cajas:ultima';
 let porDefecto = null; // la caja de ejemplo, para no repetir en el enlace lo que no cambia
 let enlaceActual = '';
 
+const esCasilla = (k) => form.elements[k]?.type === 'checkbox';
+
 function estado() {
   const f = new FormData(form);
-  return Object.fromEntries(CAMPOS.map((k) => [k, k === 'etiquetas' ? (f.get(k) === 'on' ? 'si' : 'no') : String(f.get(k) ?? (k === 'formato' ? 'auto' : ''))]));
+  return Object.fromEntries(CAMPOS.map((k) => [k, esCasilla(k) ? (f.get(k) === 'on' ? 'si' : 'no') : String(f.get(k) ?? (k === 'formato' ? 'auto' : ''))]));
 }
 
 function recordar() {
@@ -653,7 +654,7 @@ function cargar(texto) {
   }
   for (const k of CAMPOS) {
     if (!p.has(k) || k === 'material' || k === 'formato') continue;
-    if (k === 'etiquetas') el.etiquetas.checked = p.get(k) === 'si';
+    if (esCasilla(k)) el[k].checked = p.get(k) === 'si';
     else el[k].value = p.get(k);
   }
   try { Object.assign(rotulos, JSON.parse(p.get('textos') ?? '{}')); } catch { /* textos estropeados: se ignoran */ }
@@ -662,7 +663,7 @@ function cargar(texto) {
 }
 
 // La familia prepara lo suyo (campos propios, editores) antes de leer la caja de ejemplo.
-familia.iniciar?.({ form, actualizar: () => actualizar() });
+familia.iniciar?.({ form, actualizar: () => actualizar(), leer, descargarPrueba });
 rellenarMateriales();
 aplicarMaterial();
 porDefecto = estado();
