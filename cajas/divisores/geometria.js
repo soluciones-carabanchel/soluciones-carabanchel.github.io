@@ -30,6 +30,9 @@ export const HOLGURA = 0.5; // por extremo, divisores sueltos contra la pared
 /** Grosor de los divisores: el suyo si se ha elegido otro material, si no el de la caja. */
 export const grosorDivisores = (cfg) => (cfg.grosorDivisores > 0 ? cfg.grosorDivisores : cfg.grosor);
 
+/** Pestaña de los divisores (esquinas en L y espigas): la suya si son de otro material, si no la de la caja. */
+export const pestanaDivisores = (cfg) => (cfg.pestanaDivisores > 0 ? cfg.pestanaDivisores : cfg.pestana);
+
 /** Medidas útiles: hueco interior, alto de los divisores y posición de cada línea de la cuadrícula. */
 export function medidasRejilla(cfg) {
   const t = cfg.grosor;
@@ -119,7 +122,8 @@ function calcular(cfg) {
   const M = medidasRejilla(cfg);
   const { X, Y, rj } = M;
   const hd = M.altoDivisor;
-  const esp = espiga(hd, td, cfg.pestana);
+  const pd = pestanaDivisores(cfg);
+  const esp = espiga(hd, td, pd);
   const D = new Set(tramosDe(rj));
   const nc = rj.xs.length - 1, nf = rj.ys.length - 1;
   const hay = (s) => D.has(s);
@@ -165,7 +169,7 @@ function calcular(cfg) {
         salientes[e.lado].push({ ...esp, largo: td });
       } else if (p1 || p2) { // esquina en L: pestañas alternas hasta la esquina de fuera
         cuerpo[e.lado] = e.s - e.lado * td / 2;
-        for (const f of dedos(hd, cfg.pestana, horiz ? 'B' : 'A')) salientes[e.lado].push({ ...f, largo: td });
+        for (const f of dedos(hd, pd, horiz ? 'B' : 'A')) salientes[e.lado].push({ ...f, largo: td });
       } else { // extremo suelto
         cuerpo[e.lado] = e.s;
         sueltos++;
@@ -185,7 +189,7 @@ function calcular(cfg) {
     if (conFondo) {
       for (let q = d.ja; q < d.jb; q++) {
         const [u, w] = horiz ? [X[q], X[q + 1]] : [Y[q + 1], Y[q]];
-        const ancho = Math.min(Math.max(2 * td, cfg.pestana), (w - u - td) / 2);
+        const ancho = Math.min(Math.max(2 * td, pd), (w - u - td) / 2);
         if (!(ancho > 0)) continue;
         const s = (u + w) / 2 - ancho / 2;
         patas.push({ s, ancho, largo: t });

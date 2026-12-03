@@ -359,8 +359,7 @@ $('descargar').addEventListener('click', () => descargarTodo('svg', 'image/svg+x
 $('descargarDXF').addEventListener('click', () => descargarTodo('dxf', 'application/dxf'));
 
 // Pieza de prueba de kerf: solo las piezas, sin marco, para cortarlas en un retal.
-function descargarPrueba(formato, tipo) {
-  const cfg = leer();
+function descargarPrueba(formato, tipo, cfg = leer()) {
   const d = dibujoPruebaKerf(cfg);
   const nombre = `prueba-kerf-${cfg.material?.id ?? `${fmt(cfg.grosor)}mm`}`;
   descargar(formato === 'svg' ? aSVG(d, 'Prueba de kerf') : aDXF(d), tipo, `${nombre}.${formato}`);
@@ -664,7 +663,7 @@ function cargar(texto) {
 }
 
 // La familia prepara lo suyo (campos propios, editores) antes de leer la caja de ejemplo.
-familia.iniciar?.({ form, actualizar: () => actualizar() });
+familia.iniciar?.({ form, actualizar: () => actualizar(), leer, descargarPrueba });
 rellenarMateriales();
 aplicarMaterial();
 porDefecto = estado();
