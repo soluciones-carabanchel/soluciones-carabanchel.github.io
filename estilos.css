@@ -361,9 +361,14 @@ a.ficha:hover { background: var(--acento); }
 .ficha[hidden] { display: none; }
 .ficha .etiquetas { margin: auto 0 0; padding: 8px 14px; border-top: 1px solid var(--tinta); font: 11px/1.5 var(--mono); text-transform: uppercase; }
 
-/* Ficha de una familia de apps (lleva a una página para elegir una): cabecera rayada en gris a 45°
-   y, al pie, las apps que la forman. */
-.ficha.familia .num { background: repeating-linear-gradient(-45deg, transparent 0 7px, rgba(0, 0, 0, .16) 7px 8.5px), var(--papel); }
+/* Ficha de una familia de apps: toda la ficha lleva a la página de la familia (enlace del
+   título estirado por encima) y cada app del pie lleva directamente a esa app. */
+.ficha.familia { position: relative; }
+.ficha.familia .enlace-ficha { color: inherit; text-decoration: none; }
+.ficha.familia .enlace-ficha::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.ficha.familia:hover { background: var(--acento); }
+.ficha.familia:has(.miembros a:hover) { background: var(--papel); }
 .ficha .miembros { list-style: none; margin: 0 14px 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.ficha .miembros li { font: 600 12px var(--mono); border: 1.5px solid var(--tinta); padding: 3px 8px; }
-.ficha .miembros li::before { content: '→ '; }
+.ficha .miembros a { position: relative; z-index: 2; display: block; font: 600 12px var(--mono); color: var(--tinta); text-decoration: none; border: 1.5px solid var(--tinta); padding: 3px 8px; background: var(--papel); }
+.ficha .miembros a::before { content: '→ '; }
+.ficha .miembros a:hover { background: var(--acento); }
