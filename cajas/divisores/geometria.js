@@ -205,7 +205,7 @@ function calcular(cfg) {
       nombre: `Divisor ${n + 1}`, dir: d.dir, centro, offset, base,
       w: fin - offset, h: hd + base,
       // ranuras arriba (horizontales de la planta): texto abajo; ranuras abajo: texto arriba
-      posTexto: horiz ? 'bc' : 'ac',
+      posTexto: horiz ? 'bi' : 'ai',
       contorno: contornoDivisor(s0, s1, hd, ranuras, izq, der, patas).map(([x, y]) => [x - offset, y + base]),
       agujeros: agujeros.map((a) => ({ ...a, s: a.s - offset, a: a.a + base, b: a.b + base })),
     };

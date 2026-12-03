@@ -326,12 +326,14 @@ function actualizar() {
     const r = reparto(L, cfg.pestana, cfg.pestanaExacta);
     return r.e > 1e-6 ? `${r.n} × ${fmt(r.s)} (extremos ${fmt(r.s + r.e)})` : `${r.n} × ${fmt(r.s)}`;
   };
+  // Códigos de pieza de la familia (p. ej. P01, F01), entre paréntesis tras el nombre.
+  const cod = (...ns) => (familia.codigos ? ` (${ns.map((n) => familia.codigos[n] ?? n).join(', ')})` : '');
   tabla.innerHTML = `
     <thead><tr><th>Pieza</th><th class="num">Medida (mm)</th><th class="num">Uds.</th></tr></thead>
     <tbody>
-      <tr><td>${cfg.tapa ? 'Fondo y tapa' : 'Fondo'}</td><td class="num">${fmt(cfg.ancho)} × ${fmt(cfg.fondo)}</td><td class="num">${cfg.tapa ? 2 : 1}</td></tr>
-      <tr><td>Frente y trasera</td><td class="num">${fmt(cfg.ancho)} × ${fmt(cfg.alto)}</td><td class="num">2</td></tr>
-      <tr><td>Laterales</td><td class="num">${fmt(cfg.fondo)} × ${fmt(cfg.alto)}</td><td class="num">2</td></tr>
+      <tr><td>${cfg.tapa ? 'Fondo y tapa' : 'Fondo'}${cod('Fondo')}</td><td class="num">${fmt(cfg.ancho)} × ${fmt(cfg.fondo)}</td><td class="num">${cfg.tapa ? 2 : 1}</td></tr>
+      <tr><td>Frente y trasera${cod('Frente', 'Trasera')}</td><td class="num">${fmt(cfg.ancho)} × ${fmt(cfg.alto)}</td><td class="num">2</td></tr>
+      <tr><td>Laterales${cod('Lateral izq.', 'Lateral der.')}</td><td class="num">${fmt(cfg.fondo)} × ${fmt(cfg.alto)}</td><td class="num">2</td></tr>
       ${familia.filasTabla?.(cfg, piezas, fmt) ?? ''}
     </tbody>
     <tfoot><tr><td colspan="3" style="color:var(--suave);font-size:13px;padding-top:10px">
