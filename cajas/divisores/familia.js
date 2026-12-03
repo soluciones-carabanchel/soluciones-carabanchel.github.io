@@ -13,6 +13,9 @@ export default {
 
   leer(f, v) {
     return {
+      // Una tapa fija no tiene sentido con divisores (no se podría abrir). Por ahora, siempre
+      // abierta; más adelante, tapas que se quitan, abaten o deslizan.
+      tapa: false,
       filas: entero(v('filas'), 1),
       columnas: entero(v('columnas'), 1),
       rebaje: v('rebaje') > 0 ? v('rebaje') : 0, // 0: a toda la altura
