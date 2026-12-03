@@ -51,6 +51,8 @@ Prueba: [`prueba-visor3d.html`](https://soluciones-carabanchel.github.io/comun/p
      acabado: 'mdf',                   // opcional, en lugar de color (ver abajo)
      despiece: [0, 0, 1],              // opcional: hacia dónde sale al despiezar (por defecto,
                                        // en el sentido de su grosor, hacia fuera del conjunto)
+     despieceFase: 1,                  // opcional: se separa en un segundo tiempo, cuando las
+                                       // demás ya están separadas (p. ej. el interior de una caja)
    }
    ```
 

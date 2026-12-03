@@ -179,7 +179,7 @@ export function crearVisor(contenedor, opciones = {}) {
         obj = crearPieza(p, material(p.color ?? COLOR_MATERIAL), aristas ? matArista : null);
       }
       grupo.add(obj);
-      objetos.push({ obj, n: normalDe(p.colocacion), propia: p.despiece });
+      objetos.push({ obj, n: normalDe(p.colocacion), propia: p.despiece, fase: p.despieceFase ? 1 : 0 });
     }
     prepararDespiece();
     caraInterior();
@@ -291,7 +291,12 @@ export function crearVisor(contenedor, opciones = {}) {
   }
 
   function aplicarDespiece() {
-    for (const o of objetos) o.obj.position.copy(o.dir).multiplyScalar(factorDespiece * escalaDespiece);
+    // Con piezas de segunda fase (despieceFase: 1), el control va en dos tiempos: la primera
+    // mitad separa las demás y la segunda, esas.
+    const dosTiempos = objetos.some((o) => o.fase);
+    const f = factorDespiece;
+    const deFase = (fase) => (!dosTiempos ? f : fase ? Math.max(0, 2 * f - 1) : Math.min(1, 2 * f));
+    for (const o of objetos) o.obj.position.copy(o.dir).multiplyScalar(deFase(o.fase) * escalaDespiece);
     // Lo que queda más abajo se apoya en el suelo; el resto se levanta.
     grupo.position.set(0, 0, 0);
     const caja = new THREE.Box3().setFromObject(grupo);
