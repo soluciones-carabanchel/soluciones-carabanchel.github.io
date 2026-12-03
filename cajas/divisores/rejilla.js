@@ -74,3 +74,26 @@ export function rejillaATexto(rj) {
 export function rejillaDeTexto(texto) {
   try { return rejillaValida(JSON.parse(texto)); } catch { return null; }
 }
+
+/** Hueco al que pertenece cada celda (índice j * nc + i) y número de huecos. */
+export function huecosDe(rj) {
+  const [nc, nf] = dims(rj);
+  const D = new Set(tramosDe(rj));
+  const entre = (i, j, a, b) => (i !== a ? `v,${Math.max(i, a)},${j}` : `h,${i},${Math.max(j, b)}`);
+  const g = new Array(nc * nf).fill(-1);
+  let n = 0;
+  for (let k = 0; k < g.length; k++) {
+    if (g[k] >= 0) continue;
+    const pila = [k]; g[k] = n;
+    while (pila.length) {
+      const q = pila.pop(), i = q % nc, j = Math.floor(q / nc);
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+        if (a < 0 || b < 0 || a >= nc || b >= nf) continue;
+        const v = b * nc + a;
+        if (g[v] < 0 && !D.has(entre(i, j, a, b))) { g[v] = n; pila.push(v); }
+      }
+    }
+    n++;
+  }
+  return { grupo: g, n };
+}

@@ -54,7 +54,7 @@ const rotulos = {};
 let dibujos = []; // el dibujo de cada plancha, para saber dónde está cada pieza en el plano
 let ultimaCfg = null;
 /** Piezas de la caja montada para el visor, con el aspecto del material elegido. */
-const piezas3D = (cfg) => ensamblar(cfg).map((p) => ({ ...p, acabado: aspectoDe(cfg.material) }));
+const piezas3D = (cfg) => ensamblar(cfg).map((p) => ({ ...p, acabado: p.acabado ?? aspectoDe(cfg.material) }));
 let visor = null; // se crea la primera vez que se abre la vista 3D
 
 // ---- Material y coste ----
@@ -142,10 +142,73 @@ function limitarMaquinas() {
   return `La ${antes.nombre} corta hasta ${antes.grosorMax} mm de grosor: se ha cambiado a ${MAQUINAS[otra.value]?.nombre ?? 'otra medida'}.`;
 }
 
+/**
+ * Coloca unas piezas en planchas del material de cfg y calcula lo que cuesta. Añade sus
+ * mensajes (con el título del grupo delante si lo hay). Devuelve { compra, planchas, dibujos }.
+ */
+function planchasDe(piezas, cfg, mensajes, grupo = '') {
+  const pre = grupo ? `${grupo}: ` : '';
+  cfg = { ...cfg, plancha: { ...cfg.plancha } };
+  let compra = null; // { formato, n, coste } si el material se compra en el FabLab
+  let disposicion;
+  if (cfg.material && cfg.maquina !== 'otra') {
+    const maquina = MAQUINAS[cfg.maquina];
+    const opciones = opcionesDeCompra(piezas, cfg, maquina);
+    if (!opciones.length) {
+      const otra = Object.entries(MAQUINAS).find(([k, q]) => k !== cfg.maquina && cfg.grosor <= q.grosorMax && formatosPara(cfg.material, q).length);
+      mensajes.push(['error', `${pre}El ${cfg.material.nombre} no se vende en ninguna plancha que entre en la ${maquina.nombre}.` +
+        (otra ? ` Prueba con la ${otra[1].nombre}.` : '')]);
+    } else {
+      compra = cfg.formato === 'auto' ? masBarata(opciones) ?? opciones[0] : opciones[Number(cfg.formato)] ?? opciones[0];
+      cfg.plancha = { nombre: cfg.material.nombre, ancho: compra.formato.ancho, alto: compra.formato.alto };
+      disposicion = compra.disposicion;
+    }
+  }
+  disposicion ??= colocar(piezas, cfg.plancha.ancho, cfg.plancha.alto, 5, SEP(cfg));
+  const { planchas, noCaben } = disposicion;
+  const medidaPlancha = `${cfg.plancha.ancho} × ${cfg.plancha.alto} mm`;
+  if (noCaben.length) {
+    const lista = noCaben.map((p) => `«${p.nombre}» (${fmt(p.w, 0)} × ${fmt(p.h, 0)} mm)`).join(', ');
+    mensajes.push(['error', pre + (noCaben.length === 1 ? `La pieza ${lista} es más grande` : `Las piezas ${lista} son más grandes`) +
+      ` que la plancha de ${medidaPlancha} y no caben ni giradas, así que no salen en el archivo.` +
+      (cfg.maquina === 'trotec' ? ' Prueba con la Widlaser 900.' : '')]);
+  }
+  if (planchas.length === 1 && !noCaben.length) {
+    const r = planchas[0].retal;
+    const pct = Math.round(planchas[0].aprovechamiento * 100);
+    mensajes.push(['ok', `${pre}Las ${piezas.length} piezas caben en una plancha de ${medidaPlancha} (ocupan el ${pct} % de la plancha).` +
+      (r && r.ancho > 20 && r.alto > 20 ? ` Queda libre un retal de ${fmt(r.ancho, 0)} × ${fmt(r.alto, 0)} mm.` : '')]);
+  } else if (planchas.length > 1) {
+    let sugerencia = '';
+    if (cfg.maquina === 'trotec' && !cfg.material) {
+      const w = MAQUINAS.widlaser;
+      const enWidlaser = colocar(piezas, w.ancho, w.alto, 5, SEP(cfg));
+      if (enWidlaser.cabe) sugerencia = ' En la Widlaser 900 cabrían en una sola plancha.';
+    }
+    mensajes.push(['aviso', `${pre}No caben en una sola plancha: se reparten en ${planchas.length} planchas de ${medidaPlancha}` +
+      ` (${planchas.map((pl) => pl.colocadas.length).join(' + ')} piezas). Al descargar sale un archivo por plancha.${sugerencia}`]);
+  }
+  if (compra) {
+    let texto = `${pre}Material: ${compra.n === 1 ? 'una plancha' : `${compra.n} planchas`} de ${cfg.material.nombre} de ${medidaPlancha}` +
+      ` a ${euros(compra.formato.precio)}${compra.n > 1 ? ` = ${euros(compra.coste)}` : ''}. Se cobra la plancha entera.`;
+    // ¿Saldría más barato en la otra máquina?
+    for (const [k, q] of Object.entries(MAQUINAS)) {
+      if (k === cfg.maquina || cfg.grosor > q.grosorMax) continue;
+      const otra = masBarata(opcionesDeCompra(piezas, cfg, q));
+      if (otra && otra.coste < compra.coste - 1e-9) {
+        texto += ` En la ${q.nombre} saldría por ${euros(otra.coste)} (${otra.n === 1 ? 'una plancha' : `${otra.n} planchas`} de ${otra.formato.ancho} × ${otra.formato.alto} mm).`;
+      }
+    }
+    mensajes.push(['ok', texto]);
+  }
+  return { compra, planchas, dibujos: planchas.map((pl) => construirDibujo(cfg, pl)) };
+}
+
 function actualizar() {
   const cambioMaquina = limitarMaquinas();
   const cfg = leer();
   recordar();
+  familia.alActualizar?.(cfg);
   {
     const d = dibujoPruebaKerf(cfg);
     const ks = kerfsDePrueba(cfg.kerf).map(fmtKerf).join(' · ');
@@ -197,64 +260,15 @@ function actualizar() {
   const piezas = piezasDe(cfg);
   ultimaCfg = cfg;
   if (visor) visor.mostrar(piezas3D(cfg), { encuadrar: false });
-  // Plancha sobre la que se colocan las piezas y lo que cuesta.
   rellenarFormatos(cfg);
   notaMaterial(cfg);
-  let compra = null; // { formato, n, coste } si el material se compra en el FabLab
-  let disposicion;
   avisos.forEach((m) => mensajes.push(['aviso', m]));
   if (cambioMaquina) mensajes.push(['aviso', cambioMaquina]);
-  if (cfg.material && cfg.maquina !== 'otra') {
-    const maquina = MAQUINAS[cfg.maquina];
-    const opciones = opcionesDeCompra(piezas, cfg, maquina);
-    if (!opciones.length) {
-      const otra = Object.entries(MAQUINAS).find(([k, q]) => k !== cfg.maquina && cfg.grosor <= q.grosorMax && formatosPara(cfg.material, q).length);
-      mensajes.push(['error', `El ${cfg.material.nombre} no se vende en ninguna plancha que entre en la ${maquina.nombre}.` +
-        (otra ? ` Prueba con la ${otra[1].nombre}.` : '')]);
-    } else {
-      compra = cfg.formato === 'auto' ? masBarata(opciones) ?? opciones[0] : opciones[Number(cfg.formato)] ?? opciones[0];
-      cfg.plancha = { nombre: cfg.material.nombre, ancho: compra.formato.ancho, alto: compra.formato.alto };
-      disposicion = compra.disposicion;
-    }
-  }
-  disposicion ??= colocar(piezas, cfg.plancha.ancho, cfg.plancha.alto, 5, SEP(cfg));
-  const { planchas, noCaben } = disposicion;
-  const medidaPlancha = `${cfg.plancha.ancho} × ${cfg.plancha.alto} mm`;
-  if (noCaben.length) {
-    const lista = noCaben.map((p) => `«${p.nombre}» (${fmt(p.w, 0)} × ${fmt(p.h, 0)} mm)`).join(', ');
-    mensajes.push(['error', (noCaben.length === 1 ? `La pieza ${lista} es más grande` : `Las piezas ${lista} son más grandes`) +
-      ` que la plancha de ${medidaPlancha} y no caben ni giradas, así que no salen en el archivo.` +
-      (cfg.maquina === 'trotec' ? ' Prueba con la Widlaser 900.' : '')]);
-  }
-  if (planchas.length === 1 && !noCaben.length) {
-    const r = planchas[0].retal;
-    const pct = Math.round(planchas[0].aprovechamiento * 100);
-    mensajes.push(['ok', `Las ${piezas.length} piezas caben en una plancha de ${medidaPlancha} (ocupan el ${pct} % de la plancha).` +
-      (r && r.ancho > 20 && r.alto > 20 ? ` Queda libre un retal de ${fmt(r.ancho, 0)} × ${fmt(r.alto, 0)} mm.` : '')]);
-  } else if (planchas.length > 1) {
-    let sugerencia = '';
-    if (cfg.maquina === 'trotec' && !cfg.material) {
-      const w = MAQUINAS.widlaser;
-      const enWidlaser = colocar(piezas, w.ancho, w.alto, 5, SEP(cfg));
-      if (enWidlaser.cabe) sugerencia = ' En la Widlaser 900 cabrían en una sola plancha.';
-    }
-    mensajes.push(['aviso', `No caben en una sola plancha: se reparten en ${planchas.length} planchas de ${medidaPlancha}` +
-      ` (${planchas.map((pl) => pl.colocadas.length).join(' + ')} piezas). Al descargar sale un archivo por plancha.${sugerencia}`]);
-  }
-  if (compra) {
-    let texto = `Material: ${compra.n === 1 ? 'una plancha' : `${compra.n} planchas`} de ${cfg.material.nombre} de ${medidaPlancha}` +
-      ` a ${euros(compra.formato.precio)}${compra.n > 1 ? ` = ${euros(compra.coste)}` : ''}. Se cobra la plancha entera.`;
-    // ¿Saldría más barato en la otra máquina?
-    for (const [k, q] of Object.entries(MAQUINAS)) {
-      if (k === cfg.maquina || cfg.grosor > q.grosorMax) continue;
-      const otra = masBarata(opcionesDeCompra(piezas, cfg, q));
-      if (otra && otra.coste < compra.coste - 1e-9) {
-        texto += ` En la ${q.nombre} saldría por ${euros(otra.coste)} (${otra.n === 1 ? 'una plancha' : `${otra.n} planchas`} de ${otra.formato.ancho} × ${otra.formato.alto} mm).`;
-      }
-    }
-    mensajes.push(['ok', texto]);
-  }
-  dibujos = planchas.map((pl) => construirDibujo(cfg, pl));
+  // Una familia puede repartir las piezas en varios materiales (p. ej. divisores de otro
+  // grosor): cada grupo va en sus propias planchas, con su coste.
+  const grupos = familia.grupos?.(piezas, cfg) ?? [{ titulo: '', piezas, cfg }];
+  const hechos = grupos.map((g, i) => ({ ...g, ...planchasDe(g.piezas, i === 0 ? g.cfg : { ...g.cfg, formato: 'auto' }, mensajes, g.titulo) }));
+  dibujos = hechos.flatMap((h) => h.dibujos);
   const grandes = dibujos.flatMap((d) => d.textos.filter((t) => !t.cabe).map((t) => `«${t.pieza}»`));
   if (grandes.length) {
     mensajes.push(['aviso', `El texto de ${grandes.join(', ')} se sale de la pieza o llega a las pestañas: hazlo más pequeño o más corto.`]);
@@ -263,34 +277,45 @@ function actualizar() {
 
   const t = cfg.grosor;
   const interior = [cfg.ancho - 2 * t, cfg.fondo - 2 * t, cfg.alto - (cfg.tapa ? 2 : 1) * t];
+  const compras = hechos.filter((h) => h.compra);
+  const coste = compras.reduce((s, h) => s + h.compra.coste, 0);
+  const detalle = compras.map((h) => `${h.compra.n} × ${euros(h.compra.formato.precio)}`).join(' + ');
+  const sinVenta = hechos.some((h) => h.cfg.material && h.cfg.maquina !== 'otra' && !h.compra);
   resumen.innerHTML = `
     <div class="dato"><b>${fmt(cfg.ancho)} × ${fmt(cfg.fondo)} × ${fmt(cfg.alto)}</b><span>exterior (mm)</span></div>
     <div class="dato"><b>${interior.map((v) => fmt(v)).join(' × ')}</b><span>interior útil (mm)</span></div>
     <div class="dato"><b>${piezas.length}</b><span>piezas</span></div>
-    <div class="dato"><b>${compra ? euros(compra.coste) : '—'}</b><span>${compra ? `material (${compra.n} × ${euros(compra.formato.precio)})`
-      : cfg.material && cfg.maquina !== 'otra' ? 'material: no se vende para esta máquina' : 'material: retal o propio, sin coste'}</span></div>
+    <div class="dato"><b>${compras.length ? euros(coste) : '—'}</b><span>${compras.length ? `material (${detalle})${sinVenta ? ', y parte sin precio' : ''}`
+      : sinVenta ? 'material: no se vende para esta máquina' : 'material: retal o propio, sin coste'}</span></div>
     ${familia.datos?.(cfg, fmt) ?? ''}`;
 
   const titulo = `${familia.titulo ?? 'Caja'} ${cfg.ancho}×${cfg.fondo}×${cfg.alto} mm, grosor ${cfg.grosor} mm, kerf ${cfg.kerf} mm`;
   const base = `${familia.archivo ?? 'caja'}_${cfg.ancho}x${cfg.fondo}x${cfg.alto}_e${cfg.grosor}${cfg.tapa ? '' : '_abierta'}`.replace(/,/g, '.');
-  const n = planchas.length;
-  archivos = planchas.map((pl, i) => {
-    const dibujo = dibujos[i];
-    const sufijo = n > 1 ? `_plancha${i + 1}de${n}` : '';
-    return {
-      nombre: base + sufijo,
-      svg: aSVG(dibujo, n > 1 ? `${titulo} · plancha ${i + 1} de ${n}` : titulo),
-      dxf: aDXF(dibujo),
-    };
-  });
+  archivos = [];
+  const figuras = [];
+  for (const h of hechos) {
+    const n = h.planchas.length;
+    h.planchas.forEach((pl, i) => {
+      const dibujo = h.dibujos[i];
+      const sufijo = (h.archivo ? `_${h.archivo}` : '') + (n > 1 ? `_plancha${i + 1}de${n}` : '');
+      const que = [h.titulo, n > 1 ? `plancha ${i + 1} de ${n}` : ''].filter(Boolean).join(' · ');
+      archivos.push({
+        nombre: base + sufijo,
+        svg: aSVG(dibujo, que ? `${titulo} · ${que}` : titulo),
+        dxf: aDXF(dibujo),
+      });
+      figuras.push(`${h.titulo ? `${h.titulo} · ` : ''}${n > 1 ? `Plancha ${i + 1} de ${n} · ` : ''}${pl.colocadas.map((c) => c.pieza.nombre).join(', ')}`);
+    });
+  }
   // En la vista previa se deja 1 mm de aire alrededor para que la línea del marco,
   // que va justo en el borde, no quede cortada por la mitad (sobre todo la de abajo).
   const sinXml = (svg) => svg.replace(/^<\?xml[^>]*>\s*/, '')
     .replace(/viewBox="0 0 ([\d.]+) ([\d.]+)"/, (_, w, h) => `viewBox="-1 -1 ${+w + 2} ${+h + 2}"`);
+  const n = archivos.length;
   lienzo.innerHTML = n === 1
     ? sinXml(archivos[0].svg)
     : archivos.map((a, i) => `<figure class="plancha">
-        <figcaption>Plancha ${i + 1} de ${n} · ${planchas[i].colocadas.map((c) => c.pieza.nombre).join(', ')}</figcaption>
+        <figcaption>${figuras[i]}</figcaption>
         ${sinXml(a.svg)}
       </figure>`).join('');
   marcarPiezas(cfg.etiquetas);
@@ -636,6 +661,8 @@ function cargar(texto) {
   if (p.has('formato') && [...el.formato.options].some((o) => o.value === p.get('formato'))) el.formato.value = p.get('formato');
 }
 
+// La familia prepara lo suyo (campos propios, editores) antes de leer la caja de ejemplo.
+familia.iniciar?.({ form, actualizar: () => actualizar() });
 rellenarMateriales();
 aplicarMaterial();
 porDefecto = estado();

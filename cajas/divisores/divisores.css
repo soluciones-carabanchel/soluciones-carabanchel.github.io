@@ -1,0 +1,83 @@
+/* Caja con divisores: pestañas de la zona de salida y editor de compartimentos. */
+
+.pestanas-salida { justify-content: flex-start; gap: 0; padding: 0; }
+.pestanas-salida button {
+  font: 600 12px var(--mono); text-transform: uppercase; padding: 9px 16px; border: 0; border-right: var(--raya);
+  background: var(--papel); color: var(--tinta); cursor: pointer;
+}
+.pestanas-salida button span { font-weight: 400; text-transform: none; }
+.pestanas-salida button[aria-selected="true"] { background: var(--acento); color: var(--acento-texto); }
+.pestanas-salida button:not([aria-selected="true"]):hover { background: var(--gris, #f2f2ee); }
+
+.vista-plano { display: flex; flex-direction: column; gap: 12px; }
+.vista-plano[hidden], .editor[hidden] { display: none; }
+
+/* Editor */
+.editor { display: flex; flex-direction: column; gap: 10px; outline: 0; }
+.editor-barra { display: flex; flex-wrap: wrap; border: var(--raya); background: var(--papel); }
+.editor-barra button {
+  display: flex; align-items: center; gap: 8px; font: 600 13px var(--mono); padding: 9px 14px;
+  border: 0; border-right: var(--raya); background: var(--papel); color: var(--tinta); cursor: pointer;
+}
+.editor-barra button svg { width: 18px; height: 18px; flex: none; }
+.editor-barra button[aria-pressed="true"] { background: var(--acento); color: var(--acento-texto); }
+.editor-barra button:not([aria-pressed="true"]):hover:not(:disabled) { background: var(--gris, #f2f2ee); }
+.editor-barra button:disabled { opacity: .4; cursor: default; }
+.editor-barra .hueco { flex: 1; }
+.editor-barra #deshacerEditor { border-right: 0; border-left: var(--raya); }
+
+.editor-cuadricula { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 14px; }
+.editor-cuadricula > span:first-child { font: 600 12px var(--mono); text-transform: uppercase; margin-right: 4px; }
+.editor-cuadricula .paso { display: inline-flex; border: var(--raya); background: var(--papel); }
+.editor-cuadricula .paso button {
+  width: 30px; height: 30px; border: 0; background: var(--papel); color: var(--tinta); font: 600 16px var(--mono); cursor: pointer;
+}
+.editor-cuadricula .paso button:hover { background: var(--acento); color: var(--acento-texto); }
+.editor-cuadricula .paso output { min-width: 30px; display: grid; place-items: center; font: 600 15px var(--mono); border-inline: var(--raya); font-variant-numeric: tabular-nums; }
+.editor-cuadricula .paso-nombre { margin-right: 8px; color: var(--suave); }
+.editor-cuadricula .boton-chico:disabled { opacity: .4; cursor: default; }
+
+.editor-ayuda { margin: 0; min-height: 2.8em; font-size: 14px; line-height: 1.4; }
+.editor-ayuda b { background: var(--acento); color: var(--acento-texto); padding: 0 4px; font-weight: 600; }
+.editor-datos { margin: 0; font-size: 14px; }
+.editor-datos b { font: 600 15px var(--mono); }
+.editor-datos small { color: var(--suave); }
+.aviso-editor { color: #8a5a00; }
+
+/* Planta */
+.planta-divisores { width: 100%; height: auto; max-height: 70vh; display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
+.planta-divisores .pared { fill: var(--madera, #d9b98c); stroke: var(--tinta); stroke-width: 1; }
+.planta-divisores .rotulo-pared { font: 600 10px var(--mono); letter-spacing: .08em; fill: var(--tinta); }
+.planta-divisores .celda { fill: var(--papel); cursor: cell; }
+.planta-divisores .celda.encima { fill: color-mix(in srgb, var(--acento) 10%, var(--papel)); }
+.planta-divisores .celda.sel { fill: color-mix(in srgb, var(--acento) 22%, var(--papel)); }
+.planta-divisores .base { stroke: #d6d6cf; stroke-width: 1; stroke-dasharray: 4 4; fill: none; pointer-events: none; }
+.planta-divisores .base.activa { stroke: var(--acento); stroke-width: 2; stroke-dasharray: 8 5; }
+.planta-divisores .div { fill: var(--madera, #d9b98c); stroke: var(--tinta); stroke-width: .6; pointer-events: none; }
+.planta-divisores .div.mueve { fill: var(--acento); }
+.planta-divisores .div.cruce { stroke: none; }
+.planta-divisores .asa { stroke: transparent; stroke-width: 18; }
+.planta-divisores .asa.v { cursor: ew-resize; }
+.planta-divisores .asa.h { cursor: ns-resize; }
+.planta-divisores.h-linea .celda, .planta-divisores.h-linea .asa { cursor: crosshair; }
+.planta-divisores .trazo { stroke: var(--acento); stroke-width: 12; stroke-linecap: square; opacity: .85; pointer-events: none; }
+.planta-divisores .trazo.borra { stroke-dasharray: 10 8; }
+.planta-divisores .vertice { fill: var(--acento); pointer-events: none; }
+.planta-divisores text { font: 600 13px var(--mono); fill: var(--tinta); pointer-events: none; font-variant-numeric: tabular-nums; }
+.planta-divisores text.vivo { fill: var(--acento); font-size: 15px; paint-order: stroke; stroke: var(--papel); stroke-width: 4px; }
+
+@media (max-width: 640px) {
+  .editor-barra button { flex: 1 1 auto; justify-content: center; }
+  .pestanas-salida button span { display: none; }
+}
+
+/* Con el editor a la vista, la ventanita 3D no lo tapa: en pantallas anchas se queda en una
+   columna a la derecha; en las medianas pasa debajo del editor. (Ampliada sigue tapándolo todo.) */
+@media (min-width: 1200px) {
+  .visor:has(#vistaEditor:not([hidden])) .ventana3d:not(.amplia) { width: min(400px, 40%); right: 16px; top: 16px; }
+  .visor:has(#vistaEditor:not([hidden])):has(.ventana3d:not(.amplia, .minima)) .editor { margin-right: calc(min(400px, 40%) + 16px); }
+  .visor:has(#vistaEditor:not([hidden])):has(.ventana3d.minima) .editor-barra { margin-right: calc(min(400px, 40%) + 16px); }
+}
+@media (min-width: 821px) and (max-width: 1199px) {
+  .visor:has(#vistaEditor:not([hidden])) .ventana3d:not(.amplia) { position: static; width: auto; }
+}

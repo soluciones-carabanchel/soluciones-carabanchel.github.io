@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Caja con divisores · Soluciones Carabanchel</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <meta name="description" content="Generador de cajas abiertas con divisores para corte láser: reparte los compartimentos como quieras sobre una cuadrícula y descarga el despiece en SVG o DXF.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../estilos.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../../comun/vendor/three/three.module.js",
+        "three/addons/": "../../comun/vendor/three/addons/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="../cajas.css">
+  <link rel="stylesheet" href="divisores.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="izq">
+      <a class="marca" href="../../">Soluciones Carabanchel</a>
+      <h1 class="titulo-app">Caja con divisores</h1>
+    </div>
+    <nav><a href="../../">Herramientas</a><a href="../">Caja simple</a><a href="#como-se-usa">Cómo se usa</a></nav>
+  </header>
+
+  <main>
+    <div class="marco-app">
+      <section class="zona entrada">
+        <div class="zona-cab"><span>1 · Parámetros</span><button type="button" class="cab-boton" id="deCero" title="Volver a la caja de ejemplo y olvidar la última">Empezar de cero</button></div>
+        <form class="panel" id="formulario" autocomplete="off" aria-label="Parámetros">
+          <fieldset>
+            <legend><span class="cab-campo"><span id="nombreMedidas">Medidas exteriores</span><button type="button" class="boton-modo" id="botonMedidas" aria-pressed="false" title="Cambiar a medidas interiores" aria-label="Cambiar a medidas interiores">⇄</button></span></legend>
+            <input type="hidden" name="modoMedidas" value="exteriores">
+            <div class="campos">
+              <label>Ancho <span class="unidad"><input type="number" name="ancho" value="150" min="10" step="0.5" inputmode="decimal"></span></label>
+              <label>Fondo <span class="unidad"><input type="number" name="fondo" value="100" min="10" step="0.5" inputmode="decimal"></span></label>
+              <label>Alto <span class="unidad"><input type="number" name="alto" value="80" min="10" step="0.5" inputmode="decimal"></span></label>
+            </div>
+            <small class="nota-campo" id="notaMedidas"></small>
+          </fieldset>
+
+          <fieldset>
+            <legend>Material</legend>
+            <label><select name="material" id="material" aria-label="Material"></select>
+              <small id="notaMaterial"></small>
+            </label>
+            <div class="campos dos separado">
+              <label><span id="nombreGrosor">Grosor</span> <span class="unidad"><input type="number" name="grosor" value="3" min="0.5" step="0.1" inputmode="decimal" list="grosores"></span></label>
+              <label for="pestana"><span class="cab-campo"><span id="nombrePestana">Pestaña aprox.</span><button type="button" class="boton-modo" id="botonPestana" aria-pressed="false" title="Cambiar a pestaña exacta" aria-label="Cambiar a pestaña exacta">⇄</button></span> <span class="unidad"><input type="number" name="pestana" id="pestana" value="10" min="2" step="0.5" inputmode="decimal"></span><input type="hidden" name="modoPestana" value="orientativa"></label>
+            </div>
+            <datalist id="grosores"><option value="2"><option value="3"><option value="4"><option value="5"><option value="6"></datalist>
+            <small class="nota-campo" id="notaPestana"></small>
+          </fieldset>
+
+          <fieldset>
+            <legend>Divisores</legend>
+            <label><select name="materialDiv" id="materialDiv" aria-label="Material de los divisores"></select>
+              <small>Si son de otro material, van en sus propias planchas y con su propio coste.</small>
+            </label>
+            <div class="campos dos separado">
+              <label id="campoGrosorDiv" hidden>Grosor <span class="unidad"><input type="number" name="grosorDiv" value="3" min="0.5" step="0.1" inputmode="decimal" list="grosores"></span></label>
+              <label>Rebaje <span class="unidad"><input type="number" name="rebaje" value="0" min="0" step="1" inputmode="decimal"></span></label>
+            </div>
+            <small class="nota-campo">Rebaje: cuánto quedan los divisores por debajo del borde de la caja. Con 0, llegan arriba del todo.</small>
+            <div class="opciones separado" role="radiogroup" aria-label="Montaje de los divisores">
+              <label><input type="radio" name="montaje" value="sueltos" checked> Sueltos (se sacan)</label>
+              <label><input type="radio" name="montaje" value="encajados"> Encajados en las paredes</label>
+            </div>
+            <small class="nota-campo">Sueltos: la rejilla entra en la caja con medio milímetro de holgura. Encajados: cada divisor atraviesa la pared con una espiga y queda fijo.</small>
+            <input type="hidden" name="rejilla">
+            <label class="check separado"><input type="checkbox" name="etiquetas" checked> Grabar un texto en cada pieza</label>
+            <small class="nota-campo">Por defecto, el nombre de la pieza. En el plano, pulsa una pieza para cambiarlo.</small>
+          </fieldset>
+
+          <fieldset>
+            <legend>Máquina</legend>
+            <!-- Cerrado solo se ve el nombre; los detalles (.detalle) salen al abrir la lista. -->
+            <select name="maquina" aria-label="Máquina láser">
+              <button><selectedcontent></selectedcontent></button>
+              <option value="trotec" selected><span>Trotec Speedy 100</span><span class="detalle"> · 600 × 300 mm · grosor hasta 5 mm</span></option>
+              <option value="widlaser"><span>Widlaser 900</span><span class="detalle"> · hasta 1300 × 900 mm · grosor hasta 10 mm</span></option>
+              <option value="otra"><span>Otra medida</span><span class="detalle">: retal o material propio…</span></option>
+            </select>
+            <label class="separado" id="campoFormato">Plancha que se compra <select name="formato" id="formato" aria-label="Plancha que se compra"></select></label>
+            <div class="campos dos separado" id="plancha" hidden>
+              <label>Ancho plancha <span class="unidad"><input type="number" name="planchaAncho" value="600" min="50" step="1" inputmode="decimal"></span></label>
+              <label>Alto plancha <span class="unidad"><input type="number" name="planchaAlto" value="400" min="50" step="1" inputmode="decimal"></span></label>
+            </div>
+            <div class="campos dos separado">
+              <label>Separación <span class="unidad"><input type="number" name="separacion" value="3" min="0" max="20" step="0.5" inputmode="decimal"></span></label>
+              <label>Kerf <span class="unidad"><input type="number" name="kerf" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span></label>
+            </div>
+            <small class="nota-campo">Separación: espacio entre piezas en la plancha. Kerf: el grosor del corte; se compensa para que las piezas salgan a medida. Si las pestañas quedan flojas, súbelo; si no entran, bájalo.</small>
+            <div class="prueba-kerf separado">
+              <span>Pieza de prueba de kerf</span>
+              <button type="button" class="boton-chico" id="pruebaSVG">↓ SVG</button>
+              <button type="button" class="boton-chico" id="pruebaDXF">↓ DXF</button>
+            </div>
+            <small class="nota-campo" id="notaPrueba"></small>
+          </fieldset>
+        </form>
+        <div class="resumen" id="resumen"></div>
+      </section>
+
+      <section class="zona salida" aria-live="polite">
+        <div class="zona-cab pestanas-salida" role="tablist">
+          <button type="button" role="tab" data-vista="editor" aria-selected="true">2 · Compartimentos</button>
+          <button type="button" role="tab" data-vista="plano" aria-selected="false">3 · Plano <span>lo que se descarga</span></button>
+        </div>
+        <div class="visor">
+          <div class="editor" id="vistaEditor" tabindex="-1">
+            <div class="editor-barra" role="toolbar" aria-label="Herramientas del editor">
+              <button type="button" data-h="pincel" aria-pressed="true" title="Pintar celda a celda (tecla P)"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 13h4v-4h4v-4h4" fill="none" stroke="currentColor" stroke-width="3"/></svg>Pincel</button>
+              <button type="button" data-h="rect" aria-pressed="false" title="Pintar un rectángulo de celdas (tecla R)"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="4" width="12" height="10" fill="currentColor" opacity=".35" stroke="currentColor" stroke-width="1.5"/></svg>Rectángulo</button>
+              <button type="button" data-h="linea" aria-pressed="false" title="Dibujar o borrar divisores sobre la cuadrícula (tecla D)"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15V9H15" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="3" cy="15" r="2" fill="currentColor"/></svg>Divisor</button>
+              <span class="hueco"></span>
+              <button type="button" id="deshacerEditor" disabled title="Deshacer (Ctrl+Z)">↶ Deshacer</button>
+            </div>
+            <div class="editor-cuadricula">
+              <span>Cuadrícula</span>
+              <span class="paso" aria-label="Columnas"><button type="button" id="colMenos" aria-label="Una columna menos">−</button><output id="nColumnas">3</output><button type="button" id="colMas" aria-label="Una columna más">+</button></span><span class="paso-nombre">col.</span>
+              <span class="paso" aria-label="Filas"><button type="button" id="filMenos" aria-label="Una fila menos">−</button><output id="nFilas">2</output><button type="button" id="filMas" aria-label="Una fila más">+</button></span><span class="paso-nombre">filas</span>
+              <button type="button" class="boton-chico" id="igualarLineas" title="Todas las columnas del mismo ancho y todas las filas del mismo alto">Igualar</button>
+              <button type="button" class="boton-chico" id="separarHueco" disabled>Separar hueco</button>
+              <button type="button" class="boton-chico" id="separarTodo">Separar todo</button>
+              <button type="button" class="boton-chico" id="quitarDivisores">Quitar divisores</button>
+            </div>
+            <p class="editor-ayuda" id="ayudaEditor"></p>
+            <svg id="plantaDivisores" role="img" aria-label="Planta de la caja vista desde arriba, con sus compartimentos"></svg>
+            <p class="editor-datos"><b id="datoHuecos">6</b> huecos · <b id="datoUniones"></b> <small id="notaUniones"></small></p>
+            <small class="nota-campo">Cambiar columnas o filas vuelve a empezar (se puede deshacer). Las cifras son la medida útil de cada hueco en mm.</small>
+          </div>
+          <div class="vista-plano" id="vistaPlano" hidden>
+          <ul class="mensajes" id="mensajes"></ul>
+          <div class="lienzo" id="lienzo"></div>
+          </div>
+          <div class="panel-flotante editor-texto" id="editorTexto" role="dialog" aria-label="Texto grabado en la pieza" hidden>
+            <div class="panel-flotante-cab" title="Arrastra para mover · doble clic para volver junto a la pieza"><span>Texto · <b id="nombreEditor"></b></span><button type="button" class="cerrar" id="cerrarEditor" aria-label="Cerrar">×</button></div>
+            <label class="editor-campo">Texto <input type="text" id="textoPieza" maxlength="60" spellcheck="false" autocomplete="off"></label>
+            <div class="editor-fila">
+              <label class="editor-campo">Tamaño <span class="unidad"><input type="number" id="tamTexto" min="1" max="200" step="0.5" inputmode="decimal"></span></label>
+              <button type="button" class="boton-chico" id="tamAuto" title="Tamaño automático, según la pieza">Auto</button>
+              <button type="button" class="boton-chico" id="nombreOriginal" title="Volver a poner el nombre de la pieza">Nombre</button>
+            </div>
+            <div class="editor-fila colocacion">
+              <div class="editor-campo">Posición <div class="rejilla-pos" role="group" aria-label="Posición del texto en la pieza"><button type="button" data-pos="ai" aria-label="Texto arriba a la izquierda" title="Arriba a la izquierda" aria-pressed="false"></button><button type="button" data-pos="ac" aria-label="Texto arriba en el centro" title="Arriba en el centro" aria-pressed="false"></button><button type="button" data-pos="ad" aria-label="Texto arriba a la derecha" title="Arriba a la derecha" aria-pressed="false"></button><button type="button" data-pos="mi" aria-label="Texto en medio a la izquierda" title="En medio a la izquierda" aria-pressed="false"></button><button type="button" data-pos="mc" aria-label="Texto en el centro" title="En el centro" aria-pressed="false"></button><button type="button" data-pos="md" aria-label="Texto en medio a la derecha" title="En medio a la derecha" aria-pressed="false"></button><button type="button" data-pos="bi" aria-label="Texto abajo a la izquierda" title="Abajo a la izquierda" aria-pressed="false"></button><button type="button" data-pos="bc" aria-label="Texto abajo en el centro" title="Abajo en el centro" aria-pressed="false"></button><button type="button" data-pos="bd" aria-label="Texto abajo a la derecha" title="Abajo a la derecha" aria-pressed="false"></button></div></div>
+              <div class="editor-campo">Giro <button type="button" class="boton-chico boton-giro" id="giroTexto" data-giro="0" title="Girar el texto 90° en sentido horario (la flecha indica hacia dónde se lee)">↻ <span>0°</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8H13M9.5 4.5L13 8L9.5 11.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button></div>
+            </div>
+            <button type="button" class="boton-chico aplicar-todas" id="aplicarTodas" title="Copia el tamaño, la posición y el giro a las demás piezas. Cada una conserva su texto.">Aplicar a todas las piezas</button>
+            <small>La posición y el giro son respecto a la pieza montada (la base abajo). Vacía el texto para no grabar nada en esta pieza. «Aplicar a todas» copia tamaño, posición y giro; cada pieza conserva su texto.</small>
+          </div>
+
+          <div class="ventana3d" id="ventana3d">
+            <div class="zona-cab asa" title="Arrastra para mover"><span>4 · Montada en 3D</span>
+              <span class="botones-ventana">
+                <button class="boton secundario mini" type="button" id="minimizar3d" aria-expanded="true" aria-label="Minimizar la vista 3D">–</button>
+                <button class="boton secundario mini" type="button" id="ampliar3d" aria-expanded="false"><svg class="icono-ventana" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13L13 3M8.5 3H13V7.5M3 8.5V13H7.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg> Ampliar</button>
+              </span>
+            </div>
+            <div class="lienzo3d" id="vista3d">
+              <button class="abrir3d" type="button" id="abrir3d">Ver en 3D</button>
+            </div>
+            <div class="controles3d">
+              <label>Despiece <input type="range" id="despiece" min="0" max="1" step="0.01" value="0"></label>
+              <button class="boton secundario mini" type="button" id="encuadrar">Encuadrar</button>
+              <span>Arrastra para girar · rueda o pellizco para acercar</span>
+            </div>
+          </div>
+        </div>
+        <div class="barra-descargas">
+          <button class="boton secundario" id="descargar" type="button">↓ SVG</button>
+          <button class="boton secundario" id="descargarDXF" type="button">↓ DXF</button>
+          <button class="boton secundario enlace" id="copiarEnlace" type="button" title="Copia un enlace que abre esta misma caja">Copiar enlace</button>
+          <div class="leyenda" id="leyenda">
+            <span><i class="capa-corte-ext"></i>Corte exterior</span>
+            <span><i class="capa-corte-int"></i>Corte interior</span>
+            <span><i class="capa-grabado"></i>Grabado</span>
+            <span><i class="capa-marco"></i>Marco, no se corta</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="envoltorio detalles">
+      <h2>Piezas</h2>
+      <table class="tabla" id="tabla"></table>
+
+    <details class="notas" id="como-se-usa">
+      <summary>Cómo se usa</summary>
+      <ul>
+        <li><b>Medidas</b>: por defecto son exteriores, con el grosor de las paredes incluido. Con ⇄ pasas a <b>interiores</b> (el hueco útil). La caja va siempre abierta: una tapa fija no dejaría abrirla.</li>
+        <li><b>Compartimentos</b>: empiezas con una cuadrícula a partes iguales (columnas × filas). Con el <b>pincel</b>, empieza dentro de un hueco y las celdas por las que pasas se le suman: así salen huecos en L, en zigzag o del tamaño que quieras. El <b>rectángulo</b> hace lo mismo de golpe. Con <b>Divisor</b> dibujas divisores siguiendo las líneas discontinuas; si empiezas sobre uno que ya existe, lo borras. Con pincel o rectángulo, arrastra una línea para mover toda esa columna o fila. «Deshacer» o Ctrl+Z deshace.</li>
+        <li><b>Uniones</b>: donde dos divisores se cruzan, van a <b>media madera</b> (los horizontales de la planta llevan la ranura arriba y los verticales abajo). Donde uno acaba contra otro, en <b>T</b>, entra con una espiga por un agujero del otro. En las <b>esquinas</b> de los huecos en L, los dos se unen con pestañas, como las esquinas de la caja. Un divisor con un extremo suelto solo aguanta encajado o pegado.</li>
+        <li><b>Divisores</b>: pueden ser del mismo material que la caja o de otro (por ejemplo, caja de DM de 5 mm y divisores de 3 mm). Si son de otro, salen en su propio plano y con su propio coste. El <b>rebaje</b> los deja más bajos que el borde. <b>Sueltos</b>: la rejilla entra con holgura y se puede sacar. <b>Encajados</b>: atraviesan la pared con una espiga y la pared lleva un agujero (corte interior, en azul).</li>
+        <li><b>Material y coste</b>: con un material del FabLab se calcula lo que cuesta con los precios del curso 26/27; se cobra siempre la plancha entera. Con «Retal o material propio» no hay coste.</li>
+        <li><b>Kerf</b>: es el grosor del corte; se compensa para que las piezas salgan a medida. Antes de cortar, prueba la <b>pieza de prueba de kerf</b> en un retal.</li>
+        <li><b>SVG y DXF</b>: a escala real, en mm, con las capas del FabLab: <b>verde</b> corte exterior, <b>azul</b> corte interior (los agujeros), <b>rojo</b> grabado y <b>magenta</b> marco, que no se corta. Un archivo por plancha.</li>
+        <li><b>Guardar y compartir</b>: la caja, con su reparto, queda en la dirección de la página. «Copiar enlace» la copia; el navegador recuerda la última.</li>
+      </ul>
+    </details>
+    </div>
+  </main>
+
+  <footer class="envoltorio pie">
+    Soluciones Carabanchel · Proyecto libre con licencia MIT ·
+    <a href="https://github.com/soluciones-carabanchel/soluciones-carabanchel.github.io">GitHub</a>
+  </footer>
+
+  <script type="module" src="../app.js" data-familia="./divisores/familia.js"></script>
+</body>
+</html>
