@@ -24,7 +24,8 @@ export function medidasRejilla(cfg) {
   const { ancho, fondo, alto, grosor: t, tapa = true, filas = 2, columnas = 3 } = cfg;
   const interior = { ancho: ancho - 2 * t, fondo: fondo - 2 * t, alto: alto - (tapa ? 2 : 1) * t };
   const altoMax = interior.alto - (cfg.montaje === 'sueltos' && tapa ? HOLGURA : 0);
-  const altoDivisor = Math.min(cfg.altoDivisor > 0 ? cfg.altoDivisor : altoMax, altoMax);
+  // Rebaje: cuánto quedan los divisores por debajo del borde (0 = toda la altura).
+  const altoDivisor = altoMax - Math.max(0, cfg.rebaje || 0);
   // Posición (cara de menor coordenada) de cada divisor, medida desde el exterior de la caja.
   const reparto = (hueco, n) => {
     const celda = (hueco - (n - 1) * t) / n;
@@ -73,7 +74,7 @@ const agujero = (x, y, w, h, k = 0) => {
 /**
  * Piezas planas: las de la caja (con agujeros si los divisores van encajados) y los divisores.
  * Cada pieza: { nombre, w, h, contorno, agujeros?, divisor? }.
- * cfg: lo de la caja simple + { filas, columnas, altoDivisor, montaje: 'sueltos'|'encajados' }
+ * cfg: lo de la caja simple + { filas, columnas, rebaje, montaje: 'sueltos'|'encajados' }
  */
 export function piezasConDivisores(cfg) {
   const t = cfg.grosor;
@@ -99,7 +100,7 @@ export function piezasConDivisores(cfg) {
   const Llargo = esp ? M.interior.ancho : M.interior.ancho - 2 * g;
   const inicioLargo = esp ? t : t + g; // x donde empieza el cuerpo del divisor
   M.ys.forEach((y, i) => divisores.push({
-    nombre: `Divisor largo ${i + 1}`, tipo: 'largo', y,
+    nombre: `Divisor largo ${i + 1}`, tipo: 'largo', y, posTexto: 'bc', // ranuras arriba: texto abajo
     w: Llargo + (esp ? 2 * t : 0), h: hd,
     contorno: compensarKerf(contornoDivisor(Llargo, hd, t, M.xs.map((x) => x - inicioLargo), 'arriba', esp), k),
   }));
@@ -107,7 +108,7 @@ export function piezasConDivisores(cfg) {
   const Lcorto = esp ? M.interior.fondo : M.interior.fondo - 2 * g;
   const inicioCorto = esp ? t : t + g;
   M.xs.forEach((x, i) => divisores.push({
-    nombre: `Divisor corto ${i + 1}`, tipo: 'corto', x,
+    nombre: `Divisor corto ${i + 1}`, tipo: 'corto', x, posTexto: 'ac', // ranuras abajo: texto arriba
     w: Lcorto + (esp ? 2 * t : 0), h: hd,
     contorno: compensarKerf(contornoDivisor(Lcorto, hd, t, M.ys.map((y) => y - inicioCorto), 'abajo', esp), k),
   }));

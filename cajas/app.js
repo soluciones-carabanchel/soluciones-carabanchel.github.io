@@ -6,6 +6,14 @@ import { prepararUnidades } from '../comun/unidades.js';
 import { prepararVentana } from '../comun/ventana.js';
 import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros, aspectoDe } from '../comun/materiales.js';
 
+// Familias de cajas: todas usan esta misma app. La página de cada familia dice en
+// <script data-familia="…"> qué módulo añade sus piezas y campos (ver divisores/familia.js).
+// Sin data-familia, es la caja simple con pestañas.
+const rutaFamilia = document.querySelector('script[data-familia]')?.dataset.familia;
+const familia = rutaFamilia ? (await import(rutaFamilia)).default : {};
+const piezasDe = familia.piezas ?? piezasCaja;
+const ensamblar = familia.ensamblar ?? ensamblarCaja;
+
 const $ = (id) => document.getElementById(id);
 const form = $('formulario');
 const fmt = (n, d = 1) => Number(n.toFixed(d)).toLocaleString('es-ES');
@@ -32,6 +40,7 @@ function leer() {
     tapa,
     etiquetas: f.get('etiquetas') === 'on', rotulos,
     maquina, plancha,
+    ...familia.leer?.(f, v),
   };
 }
 
@@ -45,7 +54,7 @@ const rotulos = {};
 let dibujos = []; // el dibujo de cada plancha, para saber dónde está cada pieza en el plano
 let ultimaCfg = null;
 /** Piezas de la caja montada para el visor, con el aspecto del material elegido. */
-const piezas3D = (cfg) => ensamblarCaja(cfg).map((p) => ({ ...p, acabado: aspectoDe(cfg.material) }));
+const piezas3D = (cfg) => ensamblar(cfg).map((p) => ({ ...p, acabado: aspectoDe(cfg.material) }));
 let visor = null; // se crea la primera vez que se abre la vista 3D
 
 // ---- Material y coste ----
@@ -162,6 +171,11 @@ function actualizar() {
   $('plancha').hidden = cfg.maquina !== 'otra';
 
   const { errores, avisos } = validar(cfg);
+  if (familia.validar && !errores.length) {
+    const extra = familia.validar(cfg);
+    errores.push(...extra.errores);
+    avisos.push(...extra.avisos);
+  }
   const mensajes = [];
   errores.forEach((m) => mensajes.push(['error', m]));
 
@@ -180,7 +194,7 @@ function actualizar() {
     return;
   }
 
-  const piezas = piezasCaja(cfg);
+  const piezas = piezasDe(cfg);
   ultimaCfg = cfg;
   if (visor) visor.mostrar(piezas3D(cfg), { encuadrar: false });
   // Plancha sobre la que se colocan las piezas y lo que cuesta.
@@ -254,10 +268,11 @@ function actualizar() {
     <div class="dato"><b>${interior.map((v) => fmt(v)).join(' × ')}</b><span>interior útil (mm)</span></div>
     <div class="dato"><b>${piezas.length}</b><span>piezas</span></div>
     <div class="dato"><b>${compra ? euros(compra.coste) : '—'}</b><span>${compra ? `material (${compra.n} × ${euros(compra.formato.precio)})`
-      : cfg.material && cfg.maquina !== 'otra' ? 'material: no se vende para esta máquina' : 'material: retal o propio, sin coste'}</span></div>`;
+      : cfg.material && cfg.maquina !== 'otra' ? 'material: no se vende para esta máquina' : 'material: retal o propio, sin coste'}</span></div>
+    ${familia.datos?.(cfg, fmt) ?? ''}`;
 
-  const titulo = `Caja ${cfg.ancho}×${cfg.fondo}×${cfg.alto} mm, grosor ${cfg.grosor} mm, kerf ${cfg.kerf} mm`;
-  const base = `caja_${cfg.ancho}x${cfg.fondo}x${cfg.alto}_e${cfg.grosor}${cfg.tapa ? '' : '_abierta'}`.replace(/,/g, '.');
+  const titulo = `${familia.titulo ?? 'Caja'} ${cfg.ancho}×${cfg.fondo}×${cfg.alto} mm, grosor ${cfg.grosor} mm, kerf ${cfg.kerf} mm`;
+  const base = `${familia.archivo ?? 'caja'}_${cfg.ancho}x${cfg.fondo}x${cfg.alto}_e${cfg.grosor}${cfg.tapa ? '' : '_abierta'}`.replace(/,/g, '.');
   const n = planchas.length;
   archivos = planchas.map((pl, i) => {
     const dibujo = dibujos[i];
@@ -292,6 +307,7 @@ function actualizar() {
       <tr><td>${cfg.tapa ? 'Fondo y tapa' : 'Fondo'}</td><td class="num">${fmt(cfg.ancho)} × ${fmt(cfg.fondo)}</td><td class="num">${cfg.tapa ? 2 : 1}</td></tr>
       <tr><td>Frente y trasera</td><td class="num">${fmt(cfg.ancho)} × ${fmt(cfg.alto)}</td><td class="num">2</td></tr>
       <tr><td>Laterales</td><td class="num">${fmt(cfg.fondo)} × ${fmt(cfg.alto)}</td><td class="num">2</td></tr>
+      ${familia.filasTabla?.(cfg, piezas, fmt) ?? ''}
     </tbody>
     <tfoot><tr><td colspan="3" style="color:var(--suave);font-size:13px;padding-top:10px">
       Tramos de pestaña: ancho ${pest(cfg.ancho)} mm · fondo ${pest(cfg.fondo)} mm · alto ${pest(cfg.alto)} mm
@@ -480,7 +496,7 @@ function abrirEditor(nombre) {
   $('textoPieza').value = r.texto ?? nombre;
   $('tamTexto').value = r.tam > 0 ? r.tam : '';
   $('tamTexto').placeholder = t ? fmt(t.auto) : 'auto';
-  pintarColocacion(r.pos ?? 'mc', r.giro ?? 0);
+  pintarColocacion(r.pos ?? t?.pos ?? 'mc', r.giro ?? 0);
   editor.hidden = false;
   plano.querySelectorAll('.zonas-texto rect').forEach((z) => z.classList.toggle('activa', z.dataset.pieza === nombre));
   colocarEditor();
@@ -580,8 +596,8 @@ $('botonPestana').addEventListener('click', () => {
 // Guardar y compartir: la caja va en la dirección de la página (#ancho=200&material=chopo5…,
 // solo lo que cambia respecto a la caja de ejemplo) y se recuerda la última en este navegador.
 const CAMPOS = ['modoMedidas', 'ancho', 'fondo', 'alto', 'material', 'grosor', 'pestana', 'modoPestana',
-  'tapa', 'etiquetas', 'maquina', 'formato', 'planchaAncho', 'planchaAlto', 'separacion', 'kerf'];
-const MEMORIA = 'cajas:ultima';
+  'tapa', 'etiquetas', 'maquina', 'formato', 'planchaAncho', 'planchaAlto', 'separacion', 'kerf', ...familia.campos ?? []];
+const MEMORIA = familia.memoria ?? 'cajas:ultima';
 let porDefecto = null; // la caja de ejemplo, para no repetir en el enlace lo que no cambia
 let enlaceActual = '';
 

@@ -2,11 +2,13 @@
 //
 // Capas según las plantillas del FabLab:
 //   corte exterior   → verde   (SVG #00FF00, DXF color 3)
+//   corte interior   → azul    (SVG #0000FF, DXF color 5; agujeros dentro de las piezas)
 //   grabado vectorial → rojo    (SVG #FF0000, DXF color 1)
 //   marco de plancha → magenta (SVG #FF00FF, DXF color 6)
 
 export const CAPAS = {
   corte: { svg: 'corte-exterior', dxf: 'CORTE_EXTERIOR', color: '#00FF00', aci: 3 },
+  interior: { svg: 'corte-interior', dxf: 'CORTE_INTERIOR', color: '#0000FF', aci: 5 },
   grabado: { svg: 'grabado-vectorial', dxf: 'GRABADO_VECTORIAL', color: '#FF0000', aci: 1 },
   marco: { svg: 'marco', dxf: 'MARCO', color: '#FF00FF', aci: 6 },
 };
@@ -31,7 +33,7 @@ export function rotulo(cfg, p) {
   const texto = r.texto ?? p.nombre;
   if (!texto.trim()) return null;
   const giro = ((r.giro ?? 0) % 360 + 360) % 360;
-  const pos = POSICIONES.includes(r.pos) ? r.pos : 'mc';
+  const pos = POSICIONES.includes(r.pos) ? r.pos : p.posTexto ?? 'mc'; // cada pieza puede traer su sitio por defecto
   const tumbado = giro % 180 !== 0;
   // Medidas de la pieza vistas en la dirección del texto.
   const W = tumbado ? p.h : p.w;
@@ -66,6 +68,7 @@ export function construirDibujo(cfg, disposicion) {
   const ancho = Math.max(cfg.plancha.ancho, disposicion.ancho);
   const alto = Math.max(cfg.plancha.alto, disposicion.alto);
   const cortes = [];
+  const interiores = []; // agujeros de las piezas (corte interior), si los hay
   const textos = [];
   const piezas = []; // rectángulo de cada pieza en la plancha (para editar su texto en el plano)
   for (const { pieza: p, x, y, girada } of disposicion.colocadas) {
@@ -73,6 +76,7 @@ export function construirDibujo(cfg, disposicion) {
       ? ([px, py]) => [x + py, y + px]
       : ([px, py]) => [x + px, y + (p.h - py)];
     cortes.push(p.contorno.map(tr));
+    for (const a of p.agujeros ?? []) interiores.push(a.map(tr));
     const w = girada ? p.h : p.w;
     const h = girada ? p.w : p.h;
     piezas.push({ nombre: p.nombre, x, y, w, h });
@@ -87,12 +91,14 @@ export function construirDibujo(cfg, disposicion) {
       }
     }
   }
-  return { ancho, alto, marco: { ancho: cfg.plancha.ancho, alto: cfg.plancha.alto }, cortes, textos, piezas };
+  return { ancho, alto, marco: { ancho: cfg.plancha.ancho, alto: cfg.plancha.alto }, cortes, interiores, textos, piezas };
 }
 
 export function aSVG(d, titulo = '') {
   const trazo = 0.1; // línea fina pero visible al abrir el archivo; en el software del láser se ajusta antes de lanzar
-  const paths = d.cortes.map((c) => `<path d="${c.map(([x, y], i) => `${i ? 'L' : 'M'}${num(x)} ${num(y)}`).join('')}Z"/>`);
+  const cerrado = (c) => `<path d="${c.map(([x, y], i) => `${i ? 'L' : 'M'}${num(x)} ${num(y)}`).join('')}Z"/>`;
+  const paths = d.cortes.map(cerrado);
+  const agujeros = (d.interiores ?? []).map(cerrado);
   const linea = (t) => t.map(([x, y], i) => `${i ? 'L' : 'M'}${num(x)} ${num(y)}`).join('');
   const textos = d.textos.map((t) => `<path data-texto="${esc(t.texto)}" d="${t.trazos.map(linea).join('')}"/>`);
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -104,7 +110,10 @@ ${d.marco ? `  <g id="${CAPAS.marco.svg}" class="marco" fill="none" stroke="${CA
 ` : ''}  <g id="${CAPAS.grabado.svg}" class="grabado" fill="none" stroke="${CAPAS.grabado.color}" stroke-width="${trazo}" stroke-linecap="round" stroke-linejoin="round">
     ${textos.join('\n    ')}
   </g>
-  <g id="${CAPAS.corte.svg}" class="corte" fill="none" stroke="${CAPAS.corte.color}" stroke-width="${trazo}" stroke-linejoin="miter">
+${agujeros.length ? `  <g id="${CAPAS.interior.svg}" class="interior" fill="none" stroke="${CAPAS.interior.color}" stroke-width="${trazo}" stroke-linejoin="miter">
+    ${agujeros.join('\n    ')}
+  </g>
+` : ''}  <g id="${CAPAS.corte.svg}" class="corte" fill="none" stroke="${CAPAS.corte.color}" stroke-width="${trazo}" stroke-linejoin="miter">
     ${paths.join('\n    ')}
   </g>
 </svg>`;
@@ -131,7 +140,8 @@ export function aDXF(d) {
   g(0, 'TABLE'); g(2, 'LTYPE'); g(70, 1);
   g(0, 'LTYPE'); g(2, 'CONTINUOUS'); g(70, 0); g(3, 'Solid line'); g(72, 65); g(73, 0); g(40, 0);
   g(0, 'ENDTAB');
-  const capas = [CAPAS.corte, CAPAS.grabado, CAPAS.marco];
+  const interiores = d.interiores ?? [];
+  const capas = [CAPAS.corte, ...(interiores.length ? [CAPAS.interior] : []), CAPAS.grabado, CAPAS.marco];
   g(0, 'TABLE'); g(2, 'LAYER'); g(70, capas.length);
   for (const c of capas) {
     g(0, 'LAYER'); g(2, c.dxf); g(70, 0); g(62, c.aci); g(6, 'CONTINUOUS');
@@ -153,6 +163,8 @@ export function aDXF(d) {
   g(0, 'SECTION'); g(2, 'ENTITIES');
   const m = d.marco;
   if (m) polilinea(CAPAS.marco.dxf, [[0, 0], [m.ancho, 0], [m.ancho, m.alto], [0, m.alto]]); // sin marco en la prueba de kerf
+  // Primero los agujeros: el láser corta antes lo de dentro, con la pieza aún sujeta a la plancha.
+  for (const c of interiores) polilinea(CAPAS.interior.dxf, c);
   for (const c of d.cortes) polilinea(CAPAS.corte.dxf, c);
   // Textos en trazo único: polilíneas abiertas, no entidades TEXT (que el láser rellenaría o
   // contornearía con la fuente del programa).
