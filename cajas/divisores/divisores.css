@@ -19,6 +19,9 @@
 /* Máquina: kerf y prueba de kerf de los divisores, solo si van en otro material. */
 .prueba-kerf[hidden], .campos > label[hidden] { display: none; }
 
+/* Botón de instrucciones de montaje, en la barra de descargas. */
+.barra-descargas .boton.instrucciones { font-size: 15px; padding: 12px 20px; }
+
 /* Editor */
 .editor { display: flex; flex-direction: column; gap: 10px; outline: 0; }
 .editor-barra { display: flex; flex-wrap: wrap; border: var(--raya); background: var(--papel); }

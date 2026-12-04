@@ -148,6 +148,14 @@ export default {
     $('pruebaDivSVG').addEventListener('click', () => prueba('svg', 'image/svg+xml'));
     $('pruebaDivDXF').addEventListener('click', () => prueba('dxf', 'application/dxf'));
     this.verMaterial = verMaterial;
+    // La pestaña se abre ya, en el clic (si no, el navegador la bloquea), y se llena después.
+    $('instrucciones').addEventListener('click', async () => {
+      const ventana = window.open('', '_blank');
+      if (!ventana) return;
+      ventana.document.write('<!doctype html><meta charset="utf-8"><title>Instrucciones de montaje</title><p style="font:16px system-ui;padding:24px">Preparando las instrucciones de montaje…</p>');
+      const { escribirInstrucciones } = await import('./instrucciones.js');
+      escribirInstrucciones(ventana, leer());
+    });
 
     form.elements.rejilla.value = rejillaATexto(rejillaIgual(3, 2));
     editor = crearEditor({
