@@ -38,7 +38,8 @@ export function rotulo(cfg, p) {
   // Medidas de la pieza vistas en la dirección del texto.
   const W = tumbado ? p.h : p.w;
   const H = tumbado ? p.w : p.h;
-  const auto = Math.max(3, Math.min(8, H / 7, (W * 0.8) / anchoTexto(texto, 1)));
+  // tamaño automático: el que trae la pieza (p. ej. 3,5 mm en los divisores) o según su tamaño
+  const auto = p.tamTexto ?? Math.max(3, Math.min(8, H / 7, (W * 0.8) / anchoTexto(texto, 1)));
   const tam = r.tam > 0 ? r.tam : auto;
   const largo = anchoTexto(texto, tam);
   const caja = tumbado ? { w: tam, h: largo } : { w: largo, h: tam }; // en la pieza

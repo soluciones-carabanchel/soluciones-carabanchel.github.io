@@ -20,6 +20,13 @@ function materialDivisores(f) {
   return m ? { id, material: m } : { id: 'igual' };
 }
 
+// Nombres de las piezas (el texto que se graba por defecto): paredes P01–P04 dando la
+// vuelta desde el frente, fondo F01 y divisores D01, D02…, todos a 3,5 mm en la esquina de abajo a la izquierda.
+const CODIGOS = { 'Frente': 'P01', 'Lateral der.': 'P02', 'Trasera': 'P03', 'Lateral izq.': 'P04', 'Fondo': 'F01' };
+const TAM_TEXTO = 3.5;
+const codigo = (nombre) => CODIGOS[nombre] ?? nombre.replace(/^Divisor (\d+)$/, (_, n) => `D${n.padStart(2, '0')}`);
+const conCodigos = (piezas) => piezas.map((p) => ({ ...p, nombre: codigo(p.nombre), tamTexto: TAM_TEXTO, posTexto: 'bi' }));
+
 /** La configuración vista desde los divisores: su material, grosor, pestaña y kerf. */
 const cfgDivisores = (cfg) => ({ ...cfg, material: cfg.materialDivisores, grosor: grosorDivisores(cfg),
   pestana: pestanaDivisores(cfg), kerf: cfg.kerfDivisores ?? cfg.kerf });
@@ -50,11 +57,13 @@ export default {
     };
   },
 
-  piezas: piezasConDivisores,
+  codigos: CODIGOS,
+
+  piezas: (cfg) => conCodigos(piezasConDivisores(cfg)),
 
   ensamblar(cfg) {
     const otro = cfg.materialDiv !== 'igual';
-    return ensamblarConDivisores(cfg).map((p) => (p.divisor && otro ? { ...p, acabado: aspectoDe(cfg.materialDivisores) } : p));
+    return conCodigos(ensamblarConDivisores(cfg)).map((p) => (p.divisor && otro ? { ...p, acabado: aspectoDe(cfg.materialDivisores) } : p));
   },
 
   /** Caja y divisores en planchas distintas si los divisores son de otro material. */
@@ -100,9 +109,9 @@ export default {
     const grupos = new Map();
     for (const p of piezas.filter((x) => x.divisor)) {
       const k = `${fmt(p.w)} × ${fmt(p.h)}`;
-      grupos.set(k, [...(grupos.get(k) ?? []), p.nombre.replace('Divisor ', '')]);
+      grupos.set(k, [...(grupos.get(k) ?? []), p.nombre]);
     }
-    return [...grupos].map(([k, ns]) => `<tr><td>Divisor${ns.length > 1 ? 'es' : ''} ${ns.join(', ')}</td><td class="num">${k}</td><td class="num">${ns.length}</td></tr>`).join('');
+    return [...grupos].map(([k, ns]) => `<tr><td>Divisor${ns.length > 1 ? 'es' : ''} (${ns.join(', ')})</td><td class="num">${k}</td><td class="num">${ns.length}</td></tr>`).join('');
   },
 
   iniciar({ form, actualizar, leer, descargarPrueba }) {
@@ -139,6 +148,14 @@ export default {
     $('pruebaDivSVG').addEventListener('click', () => prueba('svg', 'image/svg+xml'));
     $('pruebaDivDXF').addEventListener('click', () => prueba('dxf', 'application/dxf'));
     this.verMaterial = verMaterial;
+    // La pestaña se abre ya, en el clic (si no, el navegador la bloquea), y se llena después.
+    $('instrucciones').addEventListener('click', async () => {
+      const ventana = window.open('', '_blank');
+      if (!ventana) return;
+      ventana.document.write('<!doctype html><meta charset="utf-8"><title>Instrucciones de montaje</title><p style="font:16px system-ui;padding:24px">Preparando las instrucciones de montaje…</p>');
+      const { escribirInstrucciones } = await import('./instrucciones.js');
+      escribirInstrucciones(ventana, leer());
+    });
 
     form.elements.rejilla.value = rejillaATexto(rejillaIgual(3, 2));
     editor = crearEditor({

@@ -205,7 +205,7 @@ function calcular(cfg) {
       nombre: `Divisor ${n + 1}`, dir: d.dir, centro, offset, base,
       w: fin - offset, h: hd + base,
       // ranuras arriba (horizontales de la planta): texto abajo; ranuras abajo: texto arriba
-      posTexto: horiz ? 'bc' : 'ac',
+      posTexto: horiz ? 'bi' : 'ai',
       contorno: contornoDivisor(s0, s1, hd, ranuras, izq, der, patas).map(([x, y]) => [x - offset, y + base]),
       agujeros: agujeros.map((a) => ({ ...a, s: a.s - offset, a: a.a + base, b: a.b + base })),
     };
@@ -256,9 +256,10 @@ export function ensamblarConDivisores(cfg) {
     agujeros: d.agujeros.map((a) => agujero(a.s, a.a, a.ancho, a.b - a.a)),
     grosor: td,
     divisor: true,
-    // En el despiece la rejilla sale hacia arriba, y los que entran desde arriba (ranura
-    // abajo) suben más: así se ven los cruces a media madera.
-    despiece: d.dir === 'h' ? [0, 0, 1.6] : [0, 0, 2.3],
+    // Despiece en dos tiempos: primero se abre la caja con la rejilla entera en su sitio;
+    // después suben los divisores que entran desde arriba (ranura abajo) y se ven los cruces.
+    despiece: d.dir === 'h' ? [0, 0, 0] : [0, 0, 1.3],
+    despieceFase: 1,
     colocacion: d.dir === 'h'
       // u = X, v = Z: el grosor crece hacia -Y, así que el origen va en la cara de mayor Y
       ? { origen: [d.offset, d.centro + td / 2, t - d.base], u: [1, 0, 0], v: [0, 0, 1] }
