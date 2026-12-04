@@ -192,7 +192,17 @@
           <button class="boton secundario" id="descargar" type="button">↓ SVG</button>
           <button class="boton secundario" id="descargarDXF" type="button">↓ DXF</button>
           <button class="boton secundario enlace" id="copiarEnlace" type="button" title="Copia un enlace que abre esta misma caja">Copiar enlace</button>
-          <button class="boton secundario instrucciones" id="instrucciones" type="button" title="Instrucciones de montaje de esta caja, para ver, imprimir o guardar en PDF">Instrucciones</button>
+          <button class="boton secundario instrucciones" id="instrucciones" type="button" aria-expanded="false" aria-controls="panelInstrucciones" title="Instrucciones de montaje de esta caja, para seguirlas en el móvil">Instrucciones</button>
+          <div class="panel-flotante panel-instrucciones" id="panelInstrucciones" hidden>
+            <div class="panel-flotante-cab">Instrucciones de montaje <button class="cerrar" id="cerrarInstrucciones" type="button" aria-label="Cerrar">×</button></div>
+            <div class="qr-instrucciones" id="qrInstrucciones"></div>
+            <p>Escanéalo con el móvil para seguir el montaje paso a paso, con un 3D de cada paso.</p>
+            <div class="acciones-instrucciones">
+              <a class="boton" id="abrirInstrucciones" href="?instrucciones" target="_blank" rel="noopener">Abrir aquí</a>
+              <button class="boton secundario" id="copiarInstrucciones" type="button">Copiar enlace</button>
+            </div>
+            <span class="nota-campo">No se guardan en ningún sitio: el enlace lleva tu caja y las instrucciones se hacen al abrirlo.</span>
+          </div>
           <div class="leyenda" id="leyenda">
             <span><i class="capa-corte-ext"></i>Corte exterior</span>
             <span><i class="capa-corte-int"></i>Corte interior</span>

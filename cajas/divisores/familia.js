@@ -114,7 +114,7 @@ export default {
     return [...grupos].map(([k, ns]) => `<tr><td>Divisor${ns.length > 1 ? 'es' : ''} (${ns.join(', ')})</td><td class="num">${k}</td><td class="num">${ns.length}</td></tr>`).join('');
   },
 
-  iniciar({ form, actualizar, leer, descargarPrueba }) {
+  iniciar({ form, actualizar, leer, descargarPrueba, enlace }) {
     // Materiales de los divisores: los mismos que la caja, más «igual que la caja».
     const grupos = {};
     for (const m of materialesLaser().filter((x) => x.tipo !== 'Cartón')) (grupos[m.tipo] ??= []).push(m);
@@ -148,14 +148,31 @@ export default {
     $('pruebaDivSVG').addEventListener('click', () => prueba('svg', 'image/svg+xml'));
     $('pruebaDivDXF').addEventListener('click', () => prueba('dxf', 'application/dxf'));
     this.verMaterial = verMaterial;
-    // La pestaña se abre ya, en el clic (si no, el navegador la bloquea), y se llena después.
-    $('instrucciones').addEventListener('click', async () => {
-      const ventana = window.open('', '_blank');
-      if (!ventana) return;
-      ventana.document.write('<!doctype html><meta charset="utf-8"><title>Instrucciones de montaje</title><p style="font:16px system-ui;padding:24px">Preparando las instrucciones de montaje…</p>');
-      const { escribirInstrucciones } = await import('./instrucciones.js');
-      escribirInstrucciones(ventana, leer());
+    // Instrucciones: el botón abre un panel con el QR y el enlace (…/?instrucciones#caja);
+    // en el móvil se siguen paso a paso. No se guardan: el enlace lleva la caja.
+    const panel = $('panelInstrucciones');
+    this.refrescarInstrucciones = async () => {
+      if (panel.hidden) return;
+      const { enlaceInstrucciones, svgQR } = await import('./instrucciones.js');
+      const url = enlaceInstrucciones(enlace());
+      $('qrInstrucciones').innerHTML = svgQR(url);
+      $('abrirInstrucciones').href = url;
+    };
+    const abrirPanel = (si) => {
+      panel.hidden = !si;
+      $('instrucciones').setAttribute('aria-expanded', String(si));
+      this.refrescarInstrucciones();
+    };
+    $('instrucciones').addEventListener('click', () => abrirPanel(panel.hidden));
+    $('cerrarInstrucciones').addEventListener('click', () => abrirPanel(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) abrirPanel(false); });
+    $('copiarInstrucciones').addEventListener('click', async (e) => {
+      const b = e.currentTarget;
+      try { await navigator.clipboard.writeText($('abrirInstrucciones').href); b.textContent = 'Copiado ✓'; } catch { b.textContent = 'No se pudo copiar'; }
+      setTimeout(() => { b.textContent = 'Copiar enlace'; }, 2000);
     });
+    this.leerCaja = leer;
+    this.enlace = enlace;
 
     form.elements.rejilla.value = rejillaATexto(rejillaIgual(3, 2));
     editor = crearEditor({
@@ -182,8 +199,15 @@ export default {
     verFondo();
   },
 
+  /** Con la caja ya cargada: con ?instrucciones, la página enseña sus instrucciones de montaje. */
+  async listo() {
+    const ins = await import('./instrucciones.js');
+    if (ins.enModoInstrucciones()) ins.mostrarInstrucciones(this.leerCaja(), location.pathname + (this.enlace() ? `#${this.enlace()}` : ''));
+  },
+
   /** Cada vez que cambia algo: el editor se dibuja con las medidas de la caja. */
   alActualizar(cfg) {
+    this.refrescarInstrucciones?.();
     $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = cfg.montaje !== 'encajados'; // por si viene de un enlace
     this.verMaterial?.();
     $('altoDiv').value = Number(medidasRejilla(cfg).altoDivisor.toFixed(1));
