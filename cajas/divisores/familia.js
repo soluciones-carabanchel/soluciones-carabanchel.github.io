@@ -21,11 +21,11 @@ function materialDivisores(f) {
 }
 
 // Nombres de las piezas (el texto que se graba por defecto): paredes P01–P04 dando la
-// vuelta desde el frente, fondo F01 y divisores D01, D02…, todos a 3,5 mm en una esquina.
+// vuelta desde el frente, fondo F01 y divisores D01, D02…, todos a 3,5 mm en la esquina de abajo a la izquierda.
 const CODIGOS = { 'Frente': 'P01', 'Lateral der.': 'P02', 'Trasera': 'P03', 'Lateral izq.': 'P04', 'Fondo': 'F01' };
 const TAM_TEXTO = 3.5;
 const codigo = (nombre) => CODIGOS[nombre] ?? nombre.replace(/^Divisor (\d+)$/, (_, n) => `D${n.padStart(2, '0')}`);
-const conCodigos = (piezas) => piezas.map((p) => ({ ...p, nombre: codigo(p.nombre), tamTexto: TAM_TEXTO, posTexto: p.divisor ? p.posTexto : 'ai' }));
+const conCodigos = (piezas) => piezas.map((p) => ({ ...p, nombre: codigo(p.nombre), tamTexto: TAM_TEXTO, posTexto: 'bi' }));
 
 /** La configuración vista desde los divisores: su material, grosor, pestaña y kerf. */
 const cfgDivisores = (cfg) => ({ ...cfg, material: cfg.materialDivisores, grosor: grosorDivisores(cfg),

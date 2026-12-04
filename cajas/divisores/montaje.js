@@ -64,8 +64,9 @@ export function pasosMontaje(cfg) {
   const puestas = [];
   const lejos = Math.max(30, Math.min(cfg.ancho, cfg.fondo) * 0.3);
   const alto = cfg.alto * 0.75;
-  // dirección de su eje (h: X; v: Y, con la fila 0 detrás, en Y grande)
-  const eje = (d, lado) => (d.dir === 'h' ? [lado * lejos, 0, 0] : [0, -lado * lejos, 0]);
+  // Llega por su eje desde el lado contrario a la unión. lado -1: la unión está al principio
+  // (h: X pequeña; v: fila de atrás, Y grande); lado 1: al final.
+  const eje = (d, lado) => (d.dir === 'h' ? [-lado * lejos, 0, 0] : [0, lado * lejos, 0]);
   const poner = (ns) => ns.forEach((n) => { if (!puestas.includes(n)) puestas.push(n); });
   const paso = (p) => { pasos.push({ ...p, puestas: [...puestas] }); poner(p.mueven.map((m) => m.nombre)); };
 
