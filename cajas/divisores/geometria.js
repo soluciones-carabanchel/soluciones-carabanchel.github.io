@@ -256,7 +256,7 @@ export function ensamblarConDivisores(cfg) {
     agujeros: d.agujeros.map((a) => agujero(a.s, a.a, a.ancho, a.b - a.a)),
     grosor: td,
     divisor: true,
-    // En el despiece solo se abren las paredes: la rejilla se queda entera sobre el fondo.
+    // En el despiece la rejilla se queda entera, en su sitio: se abren las paredes y baja el fondo.
     despiece: [0, 0, 0],
     colocacion: d.dir === 'h'
       // u = X, v = Z: el grosor crece hacia -Y, así que el origen va en la cara de mayor Y
@@ -264,8 +264,7 @@ export function ensamblarConDivisores(cfg) {
       // u = Y, v = Z: el grosor crece hacia +X
       : { origen: [d.centro - td / 2, d.offset, t - d.base], u: [0, 1, 0], v: [0, 0, 1] },
   }));
-  const quieto = (p) => (p.nombre === 'Fondo' ? { ...p, despiece: [0, 0, 0] } : p); // la rejilla va apoyada en él
-  return [...caja.map(quieto), ...piezas];
+  return [...caja, ...piezas];
 }
 
 /** Datos para avisos y resumen: número de divisores, extremos sueltos, alto y grosor. */
