@@ -402,6 +402,8 @@ async function ampliar3D(amplia) {
   $('ampliar3d').setAttribute('aria-expanded', String(amplia));
   $('ampliar3d').innerHTML = amplia ? `${ICONO_REDUCIR} Reducir` : `${ICONO_AMPLIAR} Ampliar`;
   if (amplia) await abrir3D();
+  // Al volver a la ventanita, la caja se ve siempre montada (el despiece es para la vista grande).
+  else if (Number($('despiece').value) > 0) { $('despiece').value = 0; visor?.despiece(0); }
   // El visor se redimensiona solo; encuadramos para que la caja llene el nuevo tamaño.
   requestAnimationFrame(() => visor?.encuadrar());
 }
