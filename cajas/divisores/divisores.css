@@ -20,12 +20,18 @@
 .prueba-kerf[hidden], .campos > label[hidden] { display: none; }
 
 /* Botón de instrucciones de montaje, en la barra de descargas, y su panel con el QR. */
-.barra-descargas .boton.instrucciones { font-size: 15px; padding: 12px 20px; border-left: var(--raya); }
+/* Copiar enlace e Instrucciones van juntos, con icono, justo antes de la leyenda. */
+.barra-descargas .boton { white-space: nowrap; flex-shrink: 0; }
+.barra-descargas .boton.enlace, .barra-descargas .boton.instrucciones { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; padding: 12px 14px; }
+.barra-descargas .boton.enlace { margin-left: 0; border-left: 0; border-right: var(--raya); } /* pegado a DXF, sin raya doble */
+.barra-descargas .boton.instrucciones { border-left: 0; }
+.barra-descargas .boton.copiado { background: var(--acento); color: var(--acento-texto); }
+.icono-barra { width: 18px; height: 18px; flex: none; }
 .barra-descargas .boton.instrucciones[aria-expanded="true"] { background: var(--acento); color: var(--acento-texto); }
 .panel-instrucciones { bottom: calc(100% + 8px); right: 16px; width: 290px; }
 .panel-instrucciones .panel-flotante-cab { cursor: default; }
 .panel-instrucciones p { margin: 8px 0; line-height: 1.4; }
-.qr-instrucciones svg { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.qr-instrucciones svg { display: block; width: 100%; max-width: 240px; height: auto; margin: 0 auto; image-rendering: pixelated; }
 .acciones-instrucciones { display: flex; gap: 8px; margin: 10px 0 6px; }
 .acciones-instrucciones .boton { flex: 1; font-size: 16px; padding: 8px 10px; text-align: center; text-decoration: none; }
 
@@ -72,6 +78,17 @@
 .ins-nav .boton:first-child { border-right: var(--raya); } .ins-nav .boton:last-child { border-left: var(--raya); }
 .ins-nav .boton:disabled { opacity: .35; cursor: default; }
 .ins-donde { flex: 1; display: grid; place-items: center; font: 600 13px var(--mono); text-transform: uppercase; }
+/* Móvil: botones más bajos; SVG y DXF un tercio cada uno, y el último tercio para los dos iconos. */
+@media (max-width: 820px) {
+  .barra-descargas .boton { padding: 8px 6px; font-size: 20px; }
+  #descargar, #descargarDXF { flex: 2 1 0; }
+  .barra-descargas .boton.enlace, .barra-descargas .boton.instrucciones { flex: 1 1 0; margin-left: 0; padding: 8px 4px; }
+  .barra-descargas .boton.enlace { border-left: 0; border-right: var(--raya); }
+  .barra-descargas .boton.instrucciones { border-left: 0; border-right: 0; }
+  .barra-descargas .boton .texto { display: none; }
+  .icono-barra { width: 22px; height: 22px; }
+  body:has(.barra-descargas) { padding-bottom: 46px; }
+}
 @media (max-width: 820px) {
   .ins-cuerpo { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .ins-3d { position: static; order: 2; }
@@ -140,7 +157,7 @@
 @media (max-width: 640px) {
   .editor-barra button { flex: 1 1 auto; justify-content: center; }
   .pestanas-salida button span { display: none; }
-  .panel-instrucciones { left: 8px; right: 8px; width: auto; max-width: 340px; margin-left: auto; }
+  .panel-instrucciones { left: auto; right: 8px; width: min(320px, calc(100% - 16px)); }
 }
 
 /* Con el editor a la vista, la ventanita 3D no lo tapa: en pantallas anchas se queda en una
@@ -152,4 +169,16 @@
 }
 @media (min-width: 821px) and (max-width: 1199px) {
   .visor:has(#vistaEditor:not([hidden])) .ventana3d:not(.amplia) { position: static; width: auto; }
+}
+
+/* Leyenda de capas en la barra: en dos columnas si no cabe en una fila. */
+@media (min-width: 821px) {
+  .barra-descargas .leyenda { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 2px 18px; align-content: center; padding: 4px 16px; }
+}
+@media (min-width: 1600px) { .barra-descargas .leyenda { grid-template-columns: repeat(4, max-content); } }
+/* Pantallas medianas: copiar enlace e instrucciones, solo con su icono. */
+@media (min-width: 821px) and (max-width: 1279px) {
+  .barra-descargas .boton { padding-inline: 20px; }
+  .barra-descargas .boton.enlace, .barra-descargas .boton.instrucciones { padding-inline: 16px; }
+  .barra-descargas .boton .texto { display: none; }
 }

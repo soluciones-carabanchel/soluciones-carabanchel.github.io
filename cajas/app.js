@@ -691,13 +691,15 @@ window.addEventListener('hashchange', () => {
 
 $('copiarEnlace').addEventListener('click', async () => {
   const b = $('copiarEnlace');
+  const t = b.querySelector('.texto') ?? b; // con icono, el texto va en su propio span
   try {
     await navigator.clipboard.writeText(location.origin + location.pathname + (enlaceActual ? `#${enlaceActual}` : ''));
-    b.textContent = 'Copiado ✓';
+    t.textContent = 'Copiado ✓';
+    b.classList.add('copiado'); // en el móvil solo se ve el icono: se marca el botón
   } catch {
-    b.textContent = 'Cópialo de la barra de direcciones';
+    t.textContent = 'Cópialo de la barra de direcciones';
   }
-  setTimeout(() => { b.textContent = 'Copiar enlace'; }, 2000);
+  setTimeout(() => { t.textContent = 'Copiar enlace'; b.classList.remove('copiado'); }, 2000);
 });
 $('deCero').addEventListener('click', () => {
   try { localStorage.removeItem(MEMORIA); } catch { /* sin memoria */ }

@@ -163,7 +163,12 @@ export default {
       $('instrucciones').setAttribute('aria-expanded', String(si));
       this.refrescarInstrucciones();
     };
-    $('instrucciones').addEventListener('click', () => abrirPanel(panel.hidden));
+    // En el móvil no hace falta el QR (ya estás en él): el botón abre directamente las instrucciones.
+    $('instrucciones').addEventListener('click', async () => {
+      if (!matchMedia('(max-width: 820px)').matches) return abrirPanel(panel.hidden);
+      const { enlaceInstrucciones } = await import('./instrucciones.js');
+      location.href = enlaceInstrucciones(enlace());
+    });
     $('cerrarInstrucciones').addEventListener('click', () => abrirPanel(false));
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) abrirPanel(false); });
     $('copiarInstrucciones').addEventListener('click', async (e) => {
