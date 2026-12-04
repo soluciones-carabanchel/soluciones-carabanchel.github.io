@@ -402,6 +402,8 @@ async function ampliar3D(amplia) {
   $('ampliar3d').setAttribute('aria-expanded', String(amplia));
   $('ampliar3d').innerHTML = amplia ? `${ICONO_REDUCIR} Reducir` : `${ICONO_AMPLIAR} Ampliar`;
   if (amplia) await abrir3D();
+  // Al volver a la ventanita, la caja se ve siempre montada (el despiece es para la vista grande).
+  else if (Number($('despiece').value) > 0) { $('despiece').value = 0; visor?.despiece(0); }
   // El visor se redimensiona solo; encuadramos para que la caja llene el nuevo tamaño.
   requestAnimationFrame(() => visor?.encuadrar());
 }
@@ -624,6 +626,9 @@ $('botonPestana').addEventListener('click', () => {
 const CAMPOS = ['modoMedidas', 'ancho', 'fondo', 'alto', 'material', 'grosor', 'pestana', 'modoPestana',
   'tapa', 'etiquetas', 'maquina', 'formato', 'planchaAncho', 'planchaAlto', 'separacion', 'kerf', ...familia.campos ?? []];
 const MEMORIA = familia.memoria ?? 'cajas:ultima';
+// Con ?instrucciones la página enseña las instrucciones de la caja del enlace: ni lee ni
+// guarda la última caja de este navegador (en otro aparato sería otra caja).
+const soloEnlace = new URLSearchParams(location.search).has('instrucciones');
 let porDefecto = null; // la caja de ejemplo, para no repetir en el enlace lo que no cambia
 let enlaceActual = '';
 
@@ -643,7 +648,7 @@ function recordar() {
   enlaceActual = p.toString();
   const esCaja = location.hash.includes('=');
   if (enlaceActual || esCaja) history.replaceState(null, '', enlaceActual ? `#${enlaceActual}` : location.pathname + location.search);
-  try { localStorage.setItem(MEMORIA, enlaceActual); } catch { /* sin memoria: no pasa nada */ }
+  if (!soloEnlace) try { localStorage.setItem(MEMORIA, enlaceActual); } catch { /* sin memoria: no pasa nada */ }
 }
 
 /** Pone en el formulario una caja guardada (enlace o memoria). */
@@ -665,19 +670,20 @@ function cargar(texto) {
 }
 
 // La familia prepara lo suyo (campos propios, editores) antes de leer la caja de ejemplo.
-familia.iniciar?.({ form, actualizar: () => actualizar(), leer, descargarPrueba });
+familia.iniciar?.({ form, actualizar: () => actualizar(), leer, descargarPrueba, enlace: () => enlaceActual });
 rellenarMateriales();
 aplicarMaterial();
 porDefecto = estado();
 {
   let guardada = location.hash.includes('=') ? location.hash.slice(1) : '';
-  if (!guardada) try { guardada = localStorage.getItem(MEMORIA) ?? ''; } catch { /* sin memoria */ }
+  if (!guardada && !soloEnlace) try { guardada = localStorage.getItem(MEMORIA) ?? ''; } catch { /* sin memoria */ }
   if (guardada) cargar(guardada);
 }
 $('material').addEventListener('change', aplicarMaterial);
 form.addEventListener('input', actualizar);
 form.addEventListener('change', actualizar);
 actualizar();
+familia.listo?.(); // con la caja ya cargada
 // Si se pega otro enlace de caja con la página abierta, se carga esa caja.
 window.addEventListener('hashchange', () => {
   if (location.hash.includes('=') && location.hash.slice(1) !== enlaceActual) location.reload();

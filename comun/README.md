@@ -85,3 +85,16 @@ Convierte un texto en polilíneas para grabarlo con el láser en una sola pasada
 ## Máquinas y materiales (`materiales.js`)
 
 Máquinas (`MAQUINAS`: plancha habitual y `cama`, lo más grande que aceptan; la Widlaser admite hasta 1300 × 900) y materiales en plancha que vende el FabLab con sus formatos y precios (`MATERIALES`, lista de venta 26/27). `formatosPara(material, maquina)` devuelve los formatos que entran en la cama (girados si hace falta) y `materialesLaser()` los que se cortan en láser (hasta 10 mm, sin contrachapado de abedul) y entran en alguna máquina. Se cobra siempre la plancha entera. Al cambiar de curso, actualiza los precios y `CURSO_PRECIOS`.
+
+## Códigos QR (`vendor/qrcode/`)
+
+[qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) **1.4.4** de Kazuhiko Arase, licencia MIT (`vendor/qrcode/LICENSE`). Es `qrcode.js` del paquete de npm sin tocar, salvo el final: el envoltorio UMD se ha cambiado por `export default qrcode;` para importarlo como módulo.
+
+```js
+import qrcode from '../comun/vendor/qrcode/qrcode.js';
+const qr = qrcode(0, 'M'); // 0: el tamaño mínimo que quepa
+qr.addData(enlace); qr.make();
+qr.getModuleCount(); qr.isDark(fila, columna);
+```
+
+Lo usa la caja con divisores para llevar las instrucciones de montaje al móvil.
