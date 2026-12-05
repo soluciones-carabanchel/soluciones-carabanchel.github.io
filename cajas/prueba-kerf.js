@@ -2,7 +2,7 @@
 // pestañas del ancho de la pestaña de la caja) cortadas con el kerf actual y con 0,05 mm
 // menos y más. Cada pieza lleva grabado su kerf. Sin marco de plancha: está pensada para
 // cortarse en un retal. Se monta cada pareja y se elige el kerf con el que encaja justa.
-// Con divisores encajados se añade la prueba de espiga y agujero (ver filaEspigas).
+// Con divisores encajados se añade la prueba de lengüeta y agujero (ver filaEspigas).
 
 import { contornoPieza, compensarKerf } from './geometria.js';
 import { textoATrazos, anchoTexto } from '../comun/fuente-trazo.js';
@@ -70,11 +70,11 @@ export function holgurasDePrueba(h) {
 const texto = (t, x, y, tam, pieza) => ({ texto: t, tam, x, y, pieza, trazos: textoATrazos(t, x, y, tam) });
 
 /**
- * Prueba de espiga y agujero de los divisores encajados, con sus medidas de verdad.
- * e: { td (grosor del divisor), alto (alto de la espiga), largo (lo que entra: el grosor de
+ * Prueba de lengüeta y agujero de los divisores encajados, con sus medidas de verdad.
+ * e: { td (grosor del divisor), alto (alto de la lengüeta), largo (lo que entra: el grosor de
  * la pared), holgura, kerfAgujero, kerfEspiga, agujeros: true, espigas: true }.
  * Agujeros: una tira con tres agujeros, con la holgura elegida y 0,1 mm menos y más, en el
- * material de la pared. Espiga: una pieza con la espiga del divisor, en el suyo. Con dos
+ * material de la pared. Lengüeta: una pieza con la lengüeta del divisor, en el suyo. Con dos
  * materiales, cada parte va en la prueba de su material.
  */
 export function filaEspigas(e, y0) {
@@ -102,12 +102,12 @@ export function filaEspigas(e, y0) {
   if (e.espigas) {
     const B = 22, H = e.alto + 10;
     const y = y0;
-    // cuerpo B × H y la espiga saliendo por la derecha, centrada, de lo que entra en la pared
+    // cuerpo B × H y la lengüeta saliendo por la derecha, centrada, de lo que entra en la pared
     const a = (H - e.alto) / 2, b = a + e.alto;
     const c = [[0, 0], [B, 0], [B, a], [B + e.largo, a], [B + e.largo, b], [B, b], [B, H], [0, H]];
     cortes.push(compensarKerf(c, e.kerfEspiga ?? 0).map(([px, py]) => [x + px, y + (H - py)]));
-    textos.push(texto('ESPIGA', x + B / 2, y + H / 2, Math.min(tam, (B - 4) / anchoTexto('ESPIGA', 1)), 'Prueba espiga'));
-    piezas.push({ nombre: 'Prueba espiga', x, y, w: B + e.largo, h: H });
+    textos.push(texto('LENGÜETA', x + B / 2, y + H / 2, Math.min(tam, (B - 4) / anchoTexto('LENGÜETA', 1)), 'Prueba lengüeta'));
+    piezas.push({ nombre: 'Prueba lengüeta', x, y, w: B + e.largo, h: H });
     x += B + e.largo + HUECO;
     alto = Math.max(alto, y + H + HUECO);
   }

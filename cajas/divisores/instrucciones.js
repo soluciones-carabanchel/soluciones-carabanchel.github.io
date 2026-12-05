@@ -114,11 +114,11 @@ function pantallas(cfg) {
     return `<div class="ins-grupo"><h3>${g.titulo}</h3><span class="ins-medida">${g.ps.length} ud. · ${n1(p0.w)} × ${n1(p0.h)} mm${mat}</span>
       <div class="ins-figs">${g.ps.map((n) => { const p = P(n); return svgPieza(p, relleno(p), trazosDe(p), ancho); }).join('')}</div></div>`;
   }).join('')}</div>
-    <p class="ins-leyenda">Todas a la misma escala.${enc ? ` En <b style="color:${AZUL}">azul</b>, los agujeros por los que pasan las espigas de los divisores.` : ''}${cfg.etiquetas ? ` En <b style="color:${ROJO}">rojo</b>, el nombre que lleva grabado cada pieza, con su letra, tamaño y sitio.` : ''}</p>`;
+    <p class="ins-leyenda">Todas a la misma escala.${enc ? ` En <b style="color:${AZUL}">azul</b>, los agujeros por los que pasan las lengüetas de los divisores.` : ''}${cfg.etiquetas ? ` En <b style="color:${ROJO}">rojo</b>, el nombre que lleva grabado cada pieza, con su letra, tamaño y sitio.` : ''}</p>`;
 
   // Comprobación final
   const comprueba = enc
-    ? `<p>Todas las espigas tienen que quedar a ras por fuera: en las cuatro paredes${cfg.fondoEncajado ? ' y por debajo del fondo' : ''}.</p><p>La caja se sujeta sola. Si alguna unión baila, desmonta esa pieza y pon una gota de ${gota(matCaja, matDiv)} en la espiga.</p>`
+    ? `<p>Todas las lengüetas tienen que quedar a ras por fuera: en las cuatro paredes${cfg.fondoEncajado ? ' y por debajo del fondo' : ''}.</p><p>La caja se sujeta sola. Si alguna unión baila, desmonta esa pieza y pon una gota de ${gota(matCaja, matDiv)} en la lengüeta.</p>`
     : `<p>La rejilla tiene que entrar y salir sin forzar, con un poco de holgura por cada lado.</p><p>Si la caja baila, pon una gota de ${gota(matCaja, matCaja)} en las pestañas; la rejilla, mejor sin pegar, para poder sacarla.</p>`;
 
   return [

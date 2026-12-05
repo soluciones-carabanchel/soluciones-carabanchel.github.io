@@ -316,7 +316,7 @@ export function crearEditor(el, alCambiar) {
     el.uniones.textContent = [cr(un.cruces), un.tes && `${un.tes} en T`, un.eles && `${un.eles} en L`,
       un.sueltos && `${un.sueltos} ${un.sueltos === 1 ? 'extremo suelto' : 'extremos sueltos'}`].filter(Boolean).join(' · ');
     el.unionesNota.textContent = un.sueltos ? 'un extremo suelto solo aguanta si el divisor va encajado o pegado'
-      : un.tes || un.eles ? 'T: espiga en un agujero del otro divisor · L: esquina con pestañas' : 'los divisores se cruzan a media madera';
+      : un.tes || un.eles ? 'T: lengüeta en un agujero del otro divisor · L: esquina con pestañas' : 'los divisores se cruzan a media madera';
     el.columnas.textContent = nc(); el.filas.textContent = nf();
     el.separar.disabled = seleccion === null;
     el.ayuda.innerHTML = avisoTxt ? `<span class="aviso-editor">${avisoTxt}</span>`

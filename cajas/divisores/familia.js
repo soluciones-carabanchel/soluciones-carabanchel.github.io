@@ -49,13 +49,13 @@ export default {
       rebaje: v('rebaje') > 0 ? v('rebaje') : 0,
       // rebaje o alto de los divisores: el que se escribe; el otro se calcula
       modoAlto: f.get('modoAlto') === 'alto' ? 'alto' : 'rebaje',
-      // holgura de más por lado en los agujeros de las espigas (paredes, fondo y uniones en T)
+      // holgura de más por lado en los agujeros de las lengüetas (paredes, fondo y uniones en T)
       planchaDivisores: v('planchaDivAncho') > 0 && v('planchaDivAlto') > 0
         ? { nombre: 'Retal de los divisores', ancho: v('planchaDivAncho'), alto: v('planchaDivAlto') } : null,
       holguraEspigas: v('holguraEsp') >= 0 ? Math.min(v('holguraEsp'), 1) : HOLGURA_ESPIGAS,
       altoDivisor: v('altoDiv') > 0 ? v('altoDiv') : 0,
       montaje: f.get('montaje') === 'encajados' ? 'encajados' : 'sueltos',
-      // espigas abajo que atraviesan el fondo (solo con los divisores encajados)
+      // lengüetas abajo que atraviesan el fondo (solo con los divisores encajados)
       fondoEncajado: f.get('montaje') === 'encajados' && f.get('fondoEnc') === 'on',
       materialDiv: md.id,
       materialDivisores: md.material ?? null,
@@ -69,8 +69,8 @@ export default {
   codigos: CODIGOS,
 
   /**
-   * Prueba de espiga y agujero (divisores encajados), con las medidas de esta caja: los
-   * agujeros van en la prueba del material de la caja y la espiga en la de los divisores.
+   * Prueba de lengüeta y agujero (divisores encajados), con las medidas de esta caja: los
+   * agujeros van en la prueba del material de la caja y la lengüeta en la de los divisores.
    * Con un solo material, las dos en la misma.
    */
   pruebaEspigas(cfg) {
@@ -88,9 +88,9 @@ export default {
   notaPruebaEspigas(e) {
     if (!e) return '';
     const hs = holgurasDePrueba(e.holgura).map(fmtKerf).join(' · ');
-    return e.agujeros && e.espigas ? ` Y una espiga con tres agujeros de holgura ${hs} mm: quédate con la que entre sin forzar.`
-      : e.agujeros ? ` Y tres agujeros de holgura ${hs} mm para la espiga, que va en la prueba de los divisores.`
-        : ' Y la espiga, para probarla en los agujeros de la prueba de la caja.';
+    return e.agujeros && e.espigas ? ` Y una lengüeta con tres agujeros de holgura ${hs} mm: quédate con la que entre sin forzar.`
+      : e.agujeros ? ` Y tres agujeros de holgura ${hs} mm para la lengüeta, que va en la prueba de los divisores.`
+        : ' Y la lengüeta, para probarla en los agujeros de la prueba de la caja.';
   },
 
   piezas: (cfg) => conCodigos(piezasConDivisores(cfg)),
@@ -286,7 +286,7 @@ export default {
     if (cfg.materialDiv !== 'igual') {
       const ks = kerfsDePrueba(cfgDivisores(cfg).kerf).map(fmtKerf).join(' · ');
       const e = this.pruebaEspigas(cfgDivisores(cfg));
-      $('notaPruebaDiv').textContent = `Prueba de los divisores: lo mismo en su material (${grosorDivisores(cfg).toLocaleString('es-ES')} mm), con pestañas de ${pestanaDivisores(cfg).toLocaleString('es-ES')} mm y kerf ${ks} mm.${e ? ' Lleva la espiga para probarla en los agujeros de la prueba de la caja.' : ''}`;
+      $('notaPruebaDiv').textContent = `Prueba de los divisores: lo mismo en su material (${grosorDivisores(cfg).toLocaleString('es-ES')} mm), con pestañas de ${pestanaDivisores(cfg).toLocaleString('es-ES')} mm y kerf ${ks} mm.${e ? ' Lleva la lengüeta para probarla en los agujeros de la prueba de la caja.' : ''}`;
     }
     if (!editor) return;
     const t = cfg.grosor;

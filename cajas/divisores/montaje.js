@@ -5,7 +5,7 @@
 // Orden:
 //  1. Cruces a media madera: los divisores con la ranura arriba, de pie; los de la ranura
 //     abajo bajan desde arriba.
-//  2. Uniones en T: el divisor que acaba mete su espiga en el agujero del que sigue.
+//  2. Uniones en T: el divisor que acaba mete su lengüeta en el agujero del que sigue.
 //  3. Esquinas en L: se unen con las pestañas.
 //  4. Divisores sueltos (sin uniones con otros).
 //  Encajados: la rejilla va sobre el fondo y luego se cierran frente y trasera, y los laterales.
@@ -97,8 +97,8 @@ export function pasosMontaje(cfg) {
   for (const enT of tandas) {
     paso({
       titulo: enT.length > 1 ? 'Mete las uniones en T' : 'Mete la unión en T',
-      texto: enT.map((d) => `<b>${d.nombre}</b> entra con su espiga en el agujero de <b>${lista(d.entraEn.map((e) => e.otro.nombre))}</b>`).join('; ') + '.',
-      ojo: 'La espiga entra de lado, a lo largo del divisor. Si cuesta, mete primero una esquina de la espiga y endereza.',
+      texto: enT.map((d) => `<b>${d.nombre}</b> entra con su lengüeta en el agujero de <b>${lista(d.entraEn.map((e) => e.otro.nombre))}</b>`).join('; ') + '.',
+      ojo: 'La lengüeta entra de lado, a lo largo del divisor. Si cuesta, mete primero una esquina de la lengüeta y endereza.',
       mueven: enT.map((d) => ({ nombre: d.nombre, d: eje(d, d.entraEn[0].lado) })),
     });
   }
@@ -126,15 +126,15 @@ export function pasosMontaje(cfg) {
     paso({
       titulo: 'Pon la rejilla sobre el fondo',
       texto: (faltan.length ? `Pon de pie ${lista(faltan.map((d) => `<b>${d.nombre}</b>`))} en su sitio. ` : '')
-        + (fondoEnc ? 'Apoya la rejilla en <b>F01</b> metiendo cada espiga de abajo en su agujero: hay una en el centro de cada tramo.' : 'Apoya la rejilla en <b>F01</b>.'),
-      ojo: fondoEnc ? 'Las espigas atraviesan el fondo y quedan a ras por debajo.' : 'La rejilla aún no queda fija: la sujetan las paredes.',
+        + (fondoEnc ? 'Apoya la rejilla en <b>F01</b> metiendo cada lengüeta de abajo en su agujero: hay una en el centro de cada tramo.' : 'Apoya la rejilla en <b>F01</b>.'),
+      ojo: fondoEnc ? 'Las lengüetas atraviesan el fondo y quedan a ras por debajo.' : 'La rejilla aún no queda fija: la sujetan las paredes.',
       mueven: rejilla.map((n) => ({ nombre: n, d: [0, 0, alto * 0.7] })),
     });
     const e1 = espigasEn('P01'), e3 = espigasEn('P03');
     paso({
       titulo: 'Coloca el frente y la trasera',
       texto: 'Acerca <b>P01</b> (frente) y <b>P03</b> (trasera). Sus pestañas de abajo encajan con las del fondo'
-        + (e1.length || e3.length ? ` y, a la vez, entran por sus agujeros las espigas de ${lista([...new Set([...e1, ...e3])])}.` : '.'),
+        + (e1.length || e3.length ? ` y, a la vez, entran por sus agujeros las lengüetas de ${lista([...new Set([...e1, ...e3])])}.` : '.'),
       ojo: 'Empuja las dos a la vez, de forma pareja, para que la rejilla no se tuerza.',
       mueven: ['P01', 'P03'].map(caja),
     });
@@ -142,7 +142,7 @@ export function pasosMontaje(cfg) {
     paso({
       titulo: 'Cierra con los laterales',
       texto: 'Mete <b>P04</b> (izquierda) y <b>P02</b> (derecha): sus pestañas encajan con el fondo, el frente y la trasera'
-        + (e2.length || e4.length ? `, y entran las espigas de ${lista([...new Set([...e4, ...e2])])}.` : '.'),
+        + (e2.length || e4.length ? `, y entran las lengüetas de ${lista([...new Set([...e4, ...e2])])}.` : '.'),
       ojo: 'Si cuesta, da golpecitos con la mano o con un mazo de goma, nunca con un martillo directo.',
       mueven: ['P04', 'P02'].map(caja),
     });

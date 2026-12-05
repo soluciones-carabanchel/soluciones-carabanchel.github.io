@@ -77,14 +77,14 @@
               <input type="hidden" name="modoAlto" value="rebaje">
               <button type="button" class="intercambio" id="cambiarAlto" title="Cambiar el que escribes: rebaje o alto" aria-label="Cambiar entre escribir el rebaje o el alto">⇄</button>
             </div>
-            <small class="nota-campo">Rebaje: cuánto quedan los divisores por debajo del borde de la caja; con 0 llegan arriba del todo. Alto: lo que miden los divisores, sin contar espigas. Con ⇄ eliges cuál escribes; el otro se calcula.</small>
+            <small class="nota-campo">Rebaje: cuánto quedan los divisores por debajo del borde de la caja; con 0 llegan arriba del todo. Alto: lo que miden los divisores, sin contar lengüetas. Con ⇄ eliges cuál escribes; el otro se calcula.</small>
             <div class="opciones separado" role="radiogroup" aria-label="Montaje de los divisores">
               <label><input type="radio" name="montaje" value="sueltos"> Sueltos (se sacan)</label>
               <label><input type="radio" name="montaje" value="encajados" checked> Encajados en las paredes</label>
             </div>
-            <small class="nota-campo">Sueltos: la rejilla entra en la caja con medio milímetro de holgura. Encajados: cada divisor atraviesa la pared con una espiga y queda fijo.</small>
+            <small class="nota-campo">Sueltos: la rejilla entra en la caja con medio milímetro de holgura. Encajados: cada divisor atraviesa la pared con una lengüeta y queda fijo.</small>
             <label class="check" id="campoFondoEnc"><input type="checkbox" name="fondoEnc" checked> También en el fondo</label>
-            <small class="nota-campo" id="notaFondoEnc">Cada tramo lleva una espiga abajo que atraviesa el fondo: la rejilla queda fija también por el centro. Los agujeros se ven por debajo; quítalo si quieres el fondo liso.</small>
+            <small class="nota-campo" id="notaFondoEnc">Cada tramo lleva una lengüeta abajo que atraviesa el fondo: la rejilla queda fija también por el centro. Los agujeros se ven por debajo; quítalo si quieres el fondo liso.</small>
             <input type="hidden" name="rejilla">
             <label class="check separado"><input type="checkbox" name="etiquetas" checked> Grabar un texto en cada pieza</label>
             <small class="nota-campo">Por defecto, el nombre de la pieza. En el plano, pulsa una pieza para cambiarlo.</small>
@@ -113,10 +113,10 @@
               <label>Separación <span class="unidad"><input type="number" name="separacion" value="3" min="0" max="20" step="0.5" inputmode="decimal"></span></label>
               <label><span id="nombreKerf">Kerf</span> <span class="unidad"><input type="number" name="kerf" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span></label>
               <label id="campoKerfDiv" hidden title="Kerf de los divisores">Kerf div. <span class="unidad"><input type="number" name="kerfDiv" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span></label>
-              <label id="campoHolgura" title="Holgura de los agujeros de las espigas, por cada lado">Holgura <span class="unidad"><input type="number" name="holguraEsp" value="0.2" min="0" max="1" step="0.05" inputmode="decimal"></span></label>
+              <label id="campoHolgura" title="Holgura de los agujeros de las lengüetas, por cada lado">Holgura <span class="unidad"><input type="number" name="holguraEsp" value="0.2" min="0" max="1" step="0.05" inputmode="decimal"></span></label>
             </div>
             <small class="nota-campo">Separación: espacio entre piezas en la plancha. Kerf: el grosor del corte; se compensa para que las piezas salgan a medida. Si las pestañas quedan flojas, súbelo; si no entran, bájalo.</small>
-            <small class="nota-campo" id="notaHolgura">Holgura: lo que se agranda cada agujero de las espigas por cada uno de sus cuatro lados (con 0,2, el agujero queda 0,4 mm más ancho y 0,4 mm más alto). Con tantas espigas, si van justas no entra la rejilla; las pestañas de las esquinas siguen ajustadas con el kerf.</small>
+            <small class="nota-campo" id="notaHolgura">Holgura: lo que se agranda cada agujero de las lengüetas por cada uno de sus cuatro lados (con 0,2, el agujero queda 0,4 mm más ancho y 0,4 mm más alto). Con tantas lengüetas, si van justas no entra la rejilla; las pestañas de las esquinas siguen ajustadas con el kerf.</small>
             <div class="prueba-kerf separado">
               <span id="nombrePrueba">Pieza de prueba de kerf</span>
               <button type="button" class="boton-chico" id="pruebaSVG">↓ SVG</button>
@@ -233,8 +233,8 @@
       <ul>
         <li><b>Medidas</b>: por defecto son exteriores, con el grosor de las paredes incluido. Con ⇄ pasas a <b>interiores</b> (el hueco útil). La caja va siempre abierta: una tapa fija no dejaría abrirla.</li>
         <li><b>Compartimentos</b>: empiezas con una cuadrícula a partes iguales (columnas × filas). Con el <b>pincel</b>, empieza dentro de un hueco y las celdas por las que pasas se le suman: así salen huecos en L, en zigzag o del tamaño que quieras. El <b>rectángulo</b> hace lo mismo de golpe. Con <b>Divisor</b> dibujas divisores siguiendo las líneas discontinuas; si empiezas sobre uno que ya existe, lo borras. Con pincel o rectángulo, arrastra una línea para mover toda esa columna o fila. «Deshacer» o Ctrl+Z deshace.</li>
-        <li><b>Uniones</b>: donde dos divisores se cruzan, van a <b>media madera</b> (los horizontales de la planta llevan la ranura arriba y los verticales abajo). Donde uno acaba contra otro, en <b>T</b>, entra con una espiga por un agujero del otro. En las <b>esquinas</b> de los huecos en L, los dos se unen con pestañas, como las esquinas de la caja. Un divisor con un extremo suelto solo aguanta encajado o pegado.</li>
-        <li><b>Divisores</b>: pueden ser del mismo material que la caja o de otro (por ejemplo, caja de DM de 5 mm y divisores de 3 mm). Si son de otro, salen en su propio plano y con su propio coste. El <b>rebaje</b> los deja más bajos que el borde. <b>Sueltos</b>: la rejilla entra con holgura y se puede sacar. <b>Encajados</b>: atraviesan la pared con una espiga y la pared lleva un agujero (corte interior, en azul).</li>
+        <li><b>Uniones</b>: donde dos divisores se cruzan, van a <b>media madera</b> (los horizontales de la planta llevan la ranura arriba y los verticales abajo). Donde uno acaba contra otro, en <b>T</b>, entra con una lengüeta por un agujero del otro. En las <b>esquinas</b> de los huecos en L, los dos se unen con pestañas, como las esquinas de la caja. Un divisor con un extremo suelto solo aguanta encajado o pegado.</li>
+        <li><b>Divisores</b>: pueden ser del mismo material que la caja o de otro (por ejemplo, caja de DM de 5 mm y divisores de 3 mm). Si son de otro, salen en su propio plano y con su propio coste. El <b>rebaje</b> los deja más bajos que el borde. <b>Sueltos</b>: la rejilla entra con holgura y se puede sacar. <b>Encajados</b>: atraviesan la pared con una lengüeta y la pared lleva un agujero (corte interior, en azul).</li>
         <li><b>Material y coste</b>: con un material del FabLab se calcula lo que cuesta con los precios del curso 26/27; se cobra siempre la plancha entera. Con «Retal o material propio» no hay coste.</li>
         <li><b>Kerf</b>: es el grosor del corte; se compensa para que las piezas salgan a medida. Antes de cortar, prueba la <b>pieza de prueba de kerf</b> en un retal.</li>
         <li><b>SVG y DXF</b>: a escala real, en mm, con las capas del FabLab: <b>verde</b> corte exterior, <b>azul</b> corte interior (los agujeros), <b>rojo</b> grabado y <b>magenta</b> marco, que no se corta. Un archivo por plancha.</li>
