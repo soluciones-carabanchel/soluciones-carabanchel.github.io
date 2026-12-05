@@ -49,6 +49,9 @@ export function medidasRejilla(cfg) {
 }
 
 /** Espiga: alto y altura de arranque (desde la base del divisor). */
+/** Espiga de los divisores de esta caja: { a, b } a lo alto del divisor (para la prueba). */
+export const espigaDe = (cfg) => espiga(medidasRejilla(cfg).altoDivisor, grosorDivisores(cfg), pestanaDivisores(cfg));
+
 function espiga(hd, td, pestana) {
   const alto = Math.max(Math.min(hd - 2 * td, 2 * pestana, hd * 0.5), Math.min(hd, 2 * td));
   return { a: (hd - alto) / 2, b: (hd + alto) / 2 };
@@ -105,9 +108,15 @@ function limpiar(pts) {
   return r;
 }
 
-/** Agujero rectangular (x, y esquina de menor coordenada), encogido k/2 por lado por el kerf. */
-const agujero = (x, y, w, h, k = 0) => {
-  const o = k / 2;
+/** Holgura de más por lado en los agujeros de las espigas, de serie (mm). */
+export const HOLGURA_ESPIGAS = 0.2;
+
+/**
+ * Agujero rectangular (x, y esquina de menor coordenada), encogido k/2 por lado por el kerf y
+ * agrandado h por lado de holgura: con muchas espigas, si van justas la rejilla no entra.
+ */
+const agujero = (x, y, w, h, k = 0, holgura = 0) => {
+  const o = k / 2 - holgura;
   return [[x + o, y + o], [x + w - o, y + o], [x + w - o, y + h - o], [x + o, y + h - o]];
 };
 
@@ -217,11 +226,11 @@ function calcular(cfg) {
 }
 
 /** Agujeros de las paredes y del fondo en las piezas de la caja (en el fondo, x = X e y = Y). */
-function conAgujeros(piezas, paredes, fondo, t, k) {
+function conAgujeros(piezas, paredes, fondo, t, k, h = 0) {
   return piezas.map((p) => {
     const ag = p.nombre === 'Fondo'
-      ? fondo.map(([x, y, w, h]) => agujero(x, y, w, h, k))
-      : (paredes[p.nombre] ?? []).map((a) => agujero(a.x, t + a.a, a.ancho, a.b - a.a, k));
+      ? fondo.map(([x, y, w, ha]) => agujero(x, y, w, ha, k, h))
+      : (paredes[p.nombre] ?? []).map((a) => agujero(a.x, t + a.a, a.ancho, a.b - a.a, k, h));
     return ag.length ? { ...p, agujeros: ag } : p;
   });
 }
@@ -237,12 +246,13 @@ export function piezasConDivisores(cfg) {
   const { divisores, paredes, fondo } = calcular(c);
   // En frente y trasera la x de la pieza es la X de la caja; en los laterales, la Y.
   // En todas, el suelo de la pieza es y = 0 y el divisor arranca en y = t (sobre el fondo).
-  const caja = conAgujeros(piezasCaja(c), paredes, fondo, t, k);
+  const h = cfg.holguraEspigas ?? HOLGURA_ESPIGAS;
+  const caja = conAgujeros(piezasCaja(c), paredes, fondo, t, k, h);
   const kd = cfg.kerfDivisores ?? k; // los divisores de otro material tienen su propio kerf
   const piezas = divisores.map((d) => ({
     nombre: d.nombre, w: d.w, h: d.h, posTexto: d.posTexto, divisor: true,
     contorno: compensarKerf(d.contorno, kd),
-    agujeros: d.agujeros.map((a) => agujero(a.s, a.a, a.ancho, a.b - a.a, kd)),
+    agujeros: d.agujeros.map((a) => agujero(a.s, a.a, a.ancho, a.b - a.a, kd, h)),
   }));
   return [...caja, ...piezas];
 }

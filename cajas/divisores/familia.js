@@ -3,8 +3,8 @@
 // compartimentos. Los divisores pueden ser de otro material que la caja: entonces
 // van en sus propias planchas y con su propio coste.
 
-import { piezasConDivisores, ensamblarConDivisores, medidasRejilla, resumenDivisores, grosorDivisores, pestanaDivisores } from './geometria.js';
-import { kerfsDePrueba, fmtKerf } from '../prueba-kerf.js';
+import { HOLGURA_ESPIGAS, espigaDe, piezasConDivisores, ensamblarConDivisores, medidasRejilla, resumenDivisores, grosorDivisores, pestanaDivisores } from './geometria.js';
+import { kerfsDePrueba, fmtKerf, holgurasDePrueba } from '../prueba-kerf.js';
 import { rejillaIgual, rejillaATexto, rejillaDeTexto, huecosDe } from './rejilla.js';
 import { crearEditor } from './editor.js';
 import { MATERIALES, MAQUINAS, materialesLaser, aspectoDe, notaGrosor } from '../../comun/materiales.js';
@@ -29,13 +29,13 @@ const conCodigos = (piezas) => piezas.map((p) => ({ ...p, nombre: codigo(p.nombr
 
 /** La configuración vista desde los divisores: su material, grosor, pestaña y kerf. */
 const cfgDivisores = (cfg) => ({ ...cfg, material: cfg.materialDivisores, grosor: grosorDivisores(cfg),
-  pestana: pestanaDivisores(cfg), kerf: cfg.kerfDivisores ?? cfg.kerf });
+  pestana: pestanaDivisores(cfg), kerf: cfg.kerfDivisores ?? cfg.kerf, soloDivisores: true, caja: cfg });
 
 export default {
   titulo: 'Caja con divisores',
   archivo: 'caja-divisores',
   memoria: 'cajas-divisores:ultima',
-  campos: ['rejilla', 'modoAlto', 'rebaje', 'altoDiv', 'montaje', 'fondoEnc', 'materialDiv', 'grosorDiv', 'pestanaDiv', 'kerfDiv'],
+  campos: ['rejilla', 'modoAlto', 'rebaje', 'altoDiv', 'montaje', 'fondoEnc', 'materialDiv', 'grosorDiv', 'pestanaDiv', 'kerfDiv', 'holguraEsp'],
 
   leer(f, v) {
     const md = materialDivisores(f);
@@ -47,6 +47,8 @@ export default {
       rebaje: v('rebaje') > 0 ? v('rebaje') : 0,
       // rebaje o alto de los divisores: el que se escribe; el otro se calcula
       modoAlto: f.get('modoAlto') === 'alto' ? 'alto' : 'rebaje',
+      // holgura de más por lado en los agujeros de las espigas (paredes, fondo y uniones en T)
+      holguraEspigas: v('holguraEsp') >= 0 ? Math.min(v('holguraEsp'), 1) : HOLGURA_ESPIGAS,
       altoDivisor: v('altoDiv') > 0 ? v('altoDiv') : 0,
       montaje: f.get('montaje') === 'encajados' ? 'encajados' : 'sueltos',
       // espigas abajo que atraviesan el fondo (solo con los divisores encajados)
@@ -61,6 +63,31 @@ export default {
   },
 
   codigos: CODIGOS,
+
+  /**
+   * Prueba de espiga y agujero (divisores encajados), con las medidas de esta caja: los
+   * agujeros van en la prueba del material de la caja y la espiga en la de los divisores.
+   * Con un solo material, las dos en la misma.
+   */
+  pruebaEspigas(cfg) {
+    const caja = cfg.soloDivisores ? cfg.caja : cfg;
+    if (caja.montaje !== 'encajados') return null;
+    const otro = caja.materialDiv !== 'igual';
+    const { a, b } = espigaDe(caja);
+    return {
+      td: grosorDivisores(caja), alto: b - a, largo: caja.grosor,
+      holgura: caja.holguraEspigas ?? HOLGURA_ESPIGAS,
+      kerfAgujero: caja.kerf, kerfEspiga: caja.kerfDivisores ?? caja.kerf,
+      agujeros: !cfg.soloDivisores, espigas: cfg.soloDivisores || !otro,
+    };
+  },
+  notaPruebaEspigas(e) {
+    if (!e) return '';
+    const hs = holgurasDePrueba(e.holgura).map(fmtKerf).join(' · ');
+    return e.agujeros && e.espigas ? ` Y una espiga con tres agujeros de holgura ${hs} mm: quédate con la que entre sin forzar.`
+      : e.agujeros ? ` Y tres agujeros de holgura ${hs} mm para la espiga, que va en la prueba de los divisores.`
+        : ' Y la espiga, para probarla en los agujeros de la prueba de la caja.';
+  },
 
   piezas: (cfg) => conCodigos(piezasConDivisores(cfg)),
 
@@ -212,7 +239,7 @@ export default {
     };
     pestanas.forEach((b) => b.addEventListener('click', () => ver(b.dataset.vista)));
     ver('editor');
-    const verFondo = () => { $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = form.elements.montaje.value !== 'encajados'; };
+    const verFondo = () => { $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = $('campoHolgura').hidden = $('notaHolgura').hidden = form.elements.montaje.value !== 'encajados'; };
     form.elements.montaje.forEach((r) => r.addEventListener('change', verFondo));
     verFondo();
   },
@@ -226,7 +253,7 @@ export default {
   /** Cada vez que cambia algo: el editor se dibuja con las medidas de la caja. */
   alActualizar(cfg) {
     this.refrescarInstrucciones?.();
-    $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = cfg.montaje !== 'encajados'; // por si viene de un enlace
+    $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = $('campoHolgura').hidden = $('notaHolgura').hidden = cfg.montaje !== 'encajados'; // por si viene de un enlace
     this.verMaterial?.();
     // rebaje y alto: el que no se escribe se calcula
     const M = medidasRejilla(cfg);
@@ -238,7 +265,8 @@ export default {
     else el.altoDiv.value = Number(M.altoDivisor.toFixed(1));
     if (cfg.materialDiv !== 'igual') {
       const ks = kerfsDePrueba(cfgDivisores(cfg).kerf).map(fmtKerf).join(' · ');
-      $('notaPruebaDiv').textContent = `Prueba de los divisores: lo mismo en su material (${grosorDivisores(cfg).toLocaleString('es-ES')} mm), con kerf ${ks} mm.`;
+      const e = this.pruebaEspigas(cfgDivisores(cfg));
+      $('notaPruebaDiv').textContent = `Prueba de los divisores: lo mismo en su material (${grosorDivisores(cfg).toLocaleString('es-ES')} mm), con pestañas de ${pestanaDivisores(cfg).toLocaleString('es-ES')} mm y kerf ${ks} mm.${e ? ' Lleva la espiga para probarla en los agujeros de la prueba de la caja.' : ''}`;
     }
     if (!editor) return;
     const t = cfg.grosor;

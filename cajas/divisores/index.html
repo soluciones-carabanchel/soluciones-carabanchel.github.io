@@ -84,6 +84,10 @@
             <small class="nota-campo">Sueltos: la rejilla entra en la caja con medio milímetro de holgura. Encajados: cada divisor atraviesa la pared con una espiga y queda fijo.</small>
             <label class="check" id="campoFondoEnc"><input type="checkbox" name="fondoEnc" checked> También en el fondo</label>
             <small class="nota-campo" id="notaFondoEnc">Cada tramo lleva una espiga abajo que atraviesa el fondo: la rejilla queda fija también por el centro. Los agujeros se ven por debajo; quítalo si quieres el fondo liso.</small>
+            <div class="campos dos separado" id="campoHolgura">
+              <label>Holgura espigas <span class="unidad"><input type="number" name="holguraEsp" value="0.2" min="0" max="1" step="0.05" inputmode="decimal"></span></label>
+            </div>
+            <small class="nota-campo" id="notaHolgura">Por cada lado de los agujeros por donde pasan las espigas. Con tantas espigas, si van justas no entra la rejilla; las pestañas de las esquinas siguen ajustadas con el kerf.</small>
             <input type="hidden" name="rejilla">
             <label class="check separado"><input type="checkbox" name="etiquetas" checked> Grabar un texto en cada pieza</label>
             <small class="nota-campo">Por defecto, el nombre de la pieza. En el plano, pulsa una pieza para cambiarlo.</small>

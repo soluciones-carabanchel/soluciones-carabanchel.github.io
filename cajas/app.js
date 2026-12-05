@@ -214,9 +214,10 @@ function actualizar() {
   recordar();
   familia.alActualizar?.(cfg);
   {
-    const d = dibujoPruebaKerf(cfg);
+    const esp = familia.pruebaEspigas?.(cfg) ?? null;
+    const d = dibujoPruebaKerf(cfg, esp);
     const ks = kerfsDePrueba(cfg.kerf).map(fmtKerf).join(' · ');
-    $('notaPrueba').textContent = `Tres esquinas con kerf ${ks} mm, grabado en cada pieza. Ocupa ${fmt(d.ancho, 0)} × ${fmt(d.alto, 0)} mm, sin marco: córtala en un retal y quédate con la que encaje justa.`;
+    $('notaPrueba').textContent = `Tres esquinas con pestañas de ${fmt(Math.max(3, cfg.pestana || 3 * cfg.grosor))} mm y kerf ${ks} mm, grabado en cada pieza.${familia.notaPruebaEspigas?.(esp) ?? ''} Ocupa ${fmt(d.ancho, 0)} × ${fmt(d.alto, 0)} mm, sin marco: córtala en un retal y quédate con la que encaje justa.`;
   }
   const queMedidas = cfg.interiores ? 'interiores' : 'exteriores';
   $('nombreMedidas').textContent = `Medidas ${queMedidas}`;
@@ -366,7 +367,7 @@ $('descargarDXF').addEventListener('click', () => descargarTodo('dxf', 'applicat
 
 // Pieza de prueba de kerf: solo las piezas, sin marco, para cortarlas en un retal.
 function descargarPrueba(formato, tipo, cfg = leer()) {
-  const d = dibujoPruebaKerf(cfg);
+  const d = dibujoPruebaKerf(cfg, familia.pruebaEspigas?.(cfg) ?? null);
   const nombre = `prueba-kerf-${cfg.material?.id ?? `${fmt(cfg.grosor)}mm`}`;
   descargar(formato === 'svg' ? aSVG(d, 'Prueba de kerf') : aDXF(d), tipo, `${nombre}.${formato}`);
 }
