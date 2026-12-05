@@ -55,6 +55,7 @@
               <label><span id="nombreGrosor">Grosor</span> <span class="unidad"><input type="number" name="grosor" value="3" min="0.5" step="0.1" inputmode="decimal" list="grosores"></span></label>
               <label for="pestana"><span class="cab-campo"><span id="nombrePestana">Pestaña aprox.</span><button type="button" class="boton-modo" id="botonPestana" aria-pressed="false" title="Cambiar a pestaña exacta" aria-label="Cambiar a pestaña exacta">⇄</button></span> <span class="unidad"><input type="number" name="pestana" id="pestana" value="10" min="2" step="0.5" inputmode="decimal"></span><input type="hidden" name="modoPestana" value="orientativa"></label>
             </div>
+            <small class="nota-campo" id="notaGrosor"></small>
             <datalist id="grosores"><option value="2"><option value="3"><option value="4"><option value="5"><option value="6"></datalist>
             <small class="nota-campo" id="notaPestana"></small>
           </fieldset>
@@ -74,7 +75,7 @@
             <!-- Cerrado solo se ve el nombre; los detalles (.detalle) salen al abrir la lista. -->
             <select name="maquina" aria-label="Máquina láser">
               <button><selectedcontent></selectedcontent></button>
-              <option value="trotec" selected><span>Trotec Speedy 100</span><span class="detalle"> · 600 × 300 mm · grosor hasta 5 mm</span></option>
+              <option value="trotec" selected><span>Trotec Speedy 100</span><span class="detalle"> · 600 × 300 mm · grosor hasta 6 mm</span></option>
               <option value="widlaser"><span>Widlaser 900</span><span class="detalle"> · hasta 1300 × 900 mm · grosor hasta 10 mm</span></option>
               <option value="otra"><span>Otra medida</span><span class="detalle">: retal o material propio…</span></option>
             </select>

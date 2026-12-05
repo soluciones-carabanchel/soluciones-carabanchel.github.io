@@ -7,7 +7,7 @@ import { piezasConDivisores, ensamblarConDivisores, medidasRejilla, resumenDivis
 import { kerfsDePrueba, fmtKerf } from '../prueba-kerf.js';
 import { rejillaIgual, rejillaATexto, rejillaDeTexto, huecosDe } from './rejilla.js';
 import { crearEditor } from './editor.js';
-import { MATERIALES, MAQUINAS, materialesLaser, aspectoDe } from '../../comun/materiales.js';
+import { MATERIALES, MAQUINAS, materialesLaser, aspectoDe, notaGrosor } from '../../comun/materiales.js';
 
 const $ = (id) => document.getElementById(id);
 let editor = null;
@@ -35,16 +35,19 @@ export default {
   titulo: 'Caja con divisores',
   archivo: 'caja-divisores',
   memoria: 'cajas-divisores:ultima',
-  campos: ['rejilla', 'rebaje', 'montaje', 'fondoEnc', 'materialDiv', 'grosorDiv', 'pestanaDiv', 'kerfDiv'],
+  campos: ['rejilla', 'modoAlto', 'rebaje', 'altoDiv', 'montaje', 'fondoEnc', 'materialDiv', 'grosorDiv', 'pestanaDiv', 'kerfDiv'],
 
   leer(f, v) {
     const md = materialDivisores(f);
-    const grosorDiv = md.id === 'igual' ? 0 : md.id === 'propio' ? v('grosorDiv') : md.material.grosor;
+    const grosorDiv = md.id === 'igual' ? 0 : v('grosorDiv') > 0 ? v('grosorDiv') : md.material?.grosor ?? 0; // el medido; si no, el nominal
     return {
       // Una tapa fija no tiene sentido con divisores (no se podría abrir): siempre abierta.
       tapa: false,
       rejilla: rejillaDeTexto(f.get('rejilla')) ?? rejillaIgual(3, 2),
       rebaje: v('rebaje') > 0 ? v('rebaje') : 0,
+      // rebaje o alto de los divisores: el que se escribe; el otro se calcula
+      modoAlto: f.get('modoAlto') === 'alto' ? 'alto' : 'rebaje',
+      altoDivisor: v('altoDiv') > 0 ? v('altoDiv') : 0,
       montaje: f.get('montaje') === 'encajados' ? 'encajados' : 'sueltos',
       // espigas abajo que atraviesan el fondo (solo con los divisores encajados)
       fondoEncajado: f.get('montaje') === 'encajados' && f.get('fondoEnc') === 'on',
@@ -88,14 +91,15 @@ export default {
     if (q && td > q.grosorMax) errores.push(`La ${q.nombre} corta hasta ${q.grosorMax} mm: los divisores de ${n1(td)} mm no se pueden cortar en ella.`);
     const M = medidasRejilla(cfg);
     const r = resumenDivisores(cfg);
-    if (M.altoDivisor < 3 * td) errores.push(`Divisores demasiado bajos (${n1(M.altoDivisor)} mm): necesitan al menos ${n1(3 * td)} mm, 3 veces su grosor. Baja el rebaje.`);
+    if (M.altoDivisor < 3 * td) errores.push(`Divisores demasiado bajos (${n1(M.altoDivisor)} mm): necesitan al menos ${n1(3 * td)} mm, 3 veces su grosor. ${cfg.modoAlto === 'alto' ? 'Sube el alto' : 'Baja el rebaje'}.`);
     // hueco más estrecho entre ejes de la cuadrícula, menos el grosor de un divisor
     const paso = (v, L) => Math.min(...v.slice(1).map((x, i) => (x - v[i]) * L));
     const minimo = Math.min(paso(cfg.rejilla.xs, M.interior.ancho), paso(cfg.rejilla.ys, M.interior.fondo)) - td;
     if (minimo < 2 * td) errores.push(`Hay celdas de la cuadrícula de solo ${n1(minimo)} mm: con divisores de ${n1(td)} mm no da. Pon menos columnas o filas.`);
     if (!r.n) avisos.push('No hay divisores: sale la caja sola. Usa el editor de compartimentos para repartirla.');
     if (r.sueltos && cfg.montaje === 'sueltos') avisos.push(`Hay ${r.sueltos === 1 ? 'un divisor con un extremo suelto' : `${r.sueltos} extremos sueltos`}: con los divisores sueltos se caería. Encájalos en las paredes o pégalos.`);
-    if (cfg.rebaje > 0 && cfg.rebaje >= M.interior.alto) errores.push('El rebaje es más alto que la caja.');
+    if (cfg.modoAlto !== 'alto' && cfg.rebaje > 0 && cfg.rebaje >= M.interior.alto) errores.push('El rebaje es más alto que la caja.');
+    if (cfg.modoAlto === 'alto' && cfg.altoDivisor > M.interior.alto + 1e-6) avisos.push(`Los divisores no pueden pasar del borde: se quedan en ${n1(M.interior.alto)} mm.`);
     return { errores, avisos };
   },
 
@@ -121,23 +125,26 @@ export default {
     $('materialDiv').innerHTML = '<option value="igual">Igual que la caja</option><option value="propio">Retal o material propio (sin coste)</option>' +
       Object.entries(grupos).map(([tipo, ms]) => `<optgroup label="${tipo}">` + ms.map((m) => `<option value="${m.id}">${m.nombre}</option>`).join('') + '</optgroup>').join('');
     // Con otro material: grosor y pestaña propios aquí, y kerf y prueba de kerf propios en
-    // Máquina. El grosor lo fija el material, salvo en un retal.
+    // Máquina. El grosor viene del material (nominal) y se puede cambiar por el medido.
     const verMaterial = () => {
       const md = materialDivisores(new FormData(form));
       const otro = md.id !== 'igual';
+      $('notaGrosorDiv').hidden = !otro || !md.material;
       $('filaMaterialDiv').hidden = !otro;
       $('campoKerfDiv').hidden = $('pruebaDiv').hidden = $('notaPruebaDiv').hidden = !otro;
       $('filaKerf').classList.toggle('dos', !otro);
       $('nombreKerf').textContent = otro ? 'Kerf caja' : 'Kerf';
       $('nombrePrueba').textContent = otro ? 'Prueba de kerf · caja' : 'Pieza de prueba de kerf';
-      const g = form.elements.grosorDiv;
-      g.readOnly = !!md.material;
-      if (md.material) g.value = md.material.grosor;
+      const g = parseFloat(String(form.elements.grosorDiv.value).replace(',', '.'));
+      $('nombreGrosorDiv').textContent = md.material && Math.abs(g - md.material.grosor) > 1e-6 ? 'Grosor medido' : 'Grosor';
+      $('notaGrosorDiv').textContent = notaGrosor(md.material, g);
       $('notaMaterialDiv').textContent = !otro ? 'Igual que la caja: van en las mismas planchas.'
         : md.material ? 'Van en sus propias planchas y con su coste. Su kerf está en Máquina.'
           : 'Retal o material propio, sin coste: pon su grosor real. Su kerf está en Máquina.';
     };
     $('materialDiv').addEventListener('change', () => {
+      const md = materialDivisores(new FormData(form));
+      if (md.material) form.elements.grosorDiv.value = md.material.grosor; // el nominal, para empezar
       verMaterial();
       const td = parseFloat(form.elements.grosorDiv.value);
       if (td > 0) form.elements.pestanaDiv.value = Math.round(3 * td); // recomendado: unas 3 veces el grosor
@@ -148,6 +155,12 @@ export default {
     $('pruebaDivSVG').addEventListener('click', () => prueba('svg', 'image/svg+xml'));
     $('pruebaDivDXF').addEventListener('click', () => prueba('dxf', 'application/dxf'));
     this.verMaterial = verMaterial;
+    // ⇄ en el campo calculado (rebaje o alto): pasa a escribirse ese; los valores no cambian.
+    form.querySelectorAll('[data-modo-alto]').forEach((b) => b.addEventListener('click', () => {
+      form.elements.modoAlto.value = b.dataset.modoAlto;
+      actualizar();
+      form.elements[b.dataset.modoAlto === 'alto' ? 'altoDiv' : 'rebaje'].focus();
+    }));
     // Instrucciones: el botón abre un panel con el QR y el enlace (…/?instrucciones#caja);
     // en el móvil se siguen paso a paso. No se guardan: el enlace lleva la caja.
     const panel = $('panelInstrucciones');
@@ -215,7 +228,14 @@ export default {
     this.refrescarInstrucciones?.();
     $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = cfg.montaje !== 'encajados'; // por si viene de un enlace
     this.verMaterial?.();
-    $('altoDiv').value = Number(medidasRejilla(cfg).altoDivisor.toFixed(1));
+    // rebaje y alto: el que no se escribe se calcula
+    const M = medidasRejilla(cfg);
+    const porAlto = cfg.modoAlto === 'alto';
+    const el = $('formulario').elements;
+    el.rebaje.readOnly = porAlto; el.altoDiv.readOnly = !porAlto;
+    el.rebaje.tabIndex = porAlto ? -1 : 0; el.altoDiv.tabIndex = porAlto ? 0 : -1;
+    if (porAlto) el.rebaje.value = Number((M.interior.alto - M.altoDivisor).toFixed(1));
+    else el.altoDiv.value = Number(M.altoDivisor.toFixed(1));
     if (cfg.materialDiv !== 'igual') {
       const ks = kerfsDePrueba(cfgDivisores(cfg).kerf).map(fmtKerf).join(' · ');
       $('notaPruebaDiv').textContent = `Prueba de los divisores: lo mismo en su material (${grosorDivisores(cfg).toLocaleString('es-ES')} mm), con kerf ${ks} mm.`;

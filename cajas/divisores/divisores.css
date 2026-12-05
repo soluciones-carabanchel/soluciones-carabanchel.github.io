@@ -15,6 +15,9 @@
 /* Campos fijos o calculados del apartado Divisores (rayados como el grosor de la caja). */
 .campos > label:has(input[readonly]) .nombre-fijo::after { content: ' · fijo'; font-weight: 600; }
 .campos > label:has(input[readonly]) .nombre-calculado::after { content: ' · resultado'; font-weight: 600; }
+/* Rebaje / alto de los divisores: el ⇄ solo en el campo calculado (pulsarlo lo hace editable). */
+.campos > label:not(:has(input[readonly])) [data-modo-alto] { display: none; }
+.campos > label:has(input[readonly]) [data-modo-alto] { cursor: pointer; }
 
 /* Máquina: kerf y prueba de kerf de los divisores, solo si van en otro material. */
 .prueba-kerf[hidden], .campos > label[hidden] { display: none; }

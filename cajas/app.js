@@ -4,7 +4,7 @@ import { construirDibujo, aSVG, aDXF } from './exportar.js';
 import { dibujoPruebaKerf, kerfsDePrueba, fmtKerf } from './prueba-kerf.js';
 import { prepararUnidades } from '../comun/unidades.js';
 import { prepararVentana } from '../comun/ventana.js';
-import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros, aspectoDe } from '../comun/materiales.js';
+import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros, aspectoDe, notaGrosor } from '../comun/materiales.js';
 
 // Familias de cajas: todas usan esta misma app. La página de cada familia dice en
 // <script data-familia="…"> qué módulo añade sus piezas y campos (ver divisores/familia.js).
@@ -104,26 +104,30 @@ function rellenarMateriales() {
   $('material').value = 'mdf3';
 }
 
-/** Al elegir un material, el grosor es el suyo y no se puede cambiar. */
+/**
+ * Al elegir un material, el grosor se pone en el suyo (el nominal) y la pestaña en unas 3 veces
+ * ese grosor. El grosor se puede cambiar por el medido: las planchas casi nunca miden lo que dicen
+ * (un metacrilato «de 5» puede tener 5,4), y el material sigue mandando en aspecto y coste.
+ */
 function aplicarMaterial() {
   const m = MATERIALES.find((x) => x.id === $('material').value);
-  const grosor = form.elements.grosor;
-  grosor.readOnly = !!m;
-  grosor.title = m ? `El grosor lo fija el material (${m.nombre}). Para escribirlo, elige «Retal o material propio».` : '';
   if (m) {
-    grosor.value = m.grosor;
+    form.elements.grosor.value = m.grosor;
     form.elements.pestana.value = Math.round(3 * m.grosor); // recomendado: unas 3 veces el grosor
   }
 }
 
 function notaMaterial(cfg) {
+  $('nombreGrosor').textContent = cfg.material && Math.abs(cfg.grosor - cfg.material.grosor) > 1e-6 ? 'Grosor medido' : 'Grosor';
   $('notaMaterial').textContent = !cfg.material ? 'Sin coste: pon el grosor real de tu material.'
     : cfg.maquina === 'otra' ? 'Con otra medida se entiende que es un retal o material propio: sin coste.'
-      : 'El grosor es el del material. Se cobra la plancha entera, aunque sobre material.';
+      : 'Se cobra la plancha entera, aunque sobre material.';
+  const nota = $('notaGrosor');
+  if (nota) nota.textContent = notaGrosor(cfg.material, cfg.grosor);
 }
 
 /**
- * Cada máquina corta hasta un grosor (la Trotec, 5 mm): las que no sirven para el
+ * Cada máquina corta hasta un grosor (la Trotec, 6 mm): las que no sirven para el
  * grosor elegido se desactivan y, si estaba elegida una de ellas, se cambia a otra.
  * Devuelve el aviso que hay que mostrar, si se cambió de máquina.
  */

@@ -38,7 +38,10 @@ export function medidasRejilla(cfg) {
   const t = cfg.grosor;
   const rj = cfg.rejilla ?? rejillaIgual(3, 2);
   const interior = { ancho: cfg.ancho - 2 * t, fondo: cfg.fondo - 2 * t, alto: cfg.alto - t };
-  const altoDivisor = interior.alto - Math.max(0, cfg.rebaje || 0);
+  // El alto de los divisores sale del rebaje o, si se ha escrito, es ese (sin pasar del borde).
+  const altoDivisor = cfg.modoAlto === 'alto' && cfg.altoDivisor > 0
+    ? Math.min(cfg.altoDivisor, interior.alto)
+    : interior.alto - Math.max(0, cfg.rebaje || 0);
   // Ejes de las líneas en coordenadas de la caja. En Y se da la vuelta: la fila 0 es la trasera.
   const X = rj.xs.map((f) => t + f * interior.ancho);
   const Y = rj.ys.map((f) => t + (1 - f) * interior.fondo);
