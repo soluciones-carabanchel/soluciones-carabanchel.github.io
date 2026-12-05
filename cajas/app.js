@@ -306,8 +306,9 @@ function actualizar() {
       const que = [h.titulo, n > 1 ? `plancha ${i + 1} de ${n}` : ''].filter(Boolean).join(' · ');
       archivos.push({
         nombre: base + sufijo,
+        dibujo,
+        titulo: que ? `${titulo} · ${que}` : titulo,
         svg: aSVG(dibujo, que ? `${titulo} · ${que}` : titulo),
-        dxf: aDXF(dibujo),
       });
       figuras.push(`${h.titulo ? `${h.titulo} · ` : ''}${n > 1 ? `Plancha ${i + 1} de ${n} · ` : ''}${pl.colocadas.map((c) => c.pieza.nombre).join(', ')}`);
     });
@@ -357,13 +358,62 @@ function descargar(contenido, tipo, nombre) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** Descarga un archivo por plancha, con una pausa para que el navegador no se salte ninguno. */
-function descargarTodo(formato, tipo) {
-  archivos.forEach((a, i) => setTimeout(() => descargar(a[formato], tipo, `${a.nombre}.${formato}`), i * 400));
+/**
+ * Descarga un archivo por plancha, con una pausa para que el navegador no se salte ninguno.
+ * marco: con el rectángulo magenta de la plancha (no se corta) o solo las piezas.
+ */
+function descargarTodo(formato, tipo, marco = true) {
+  archivos.forEach((a, i) => {
+    const d = marco ? a.dibujo : { ...a.dibujo, marco: null };
+    const contenido = formato === 'svg' ? aSVG(d, a.titulo) : aDXF(d);
+    setTimeout(() => descargar(contenido, tipo, `${a.nombre}${marco ? '' : '_sin-marco'}.${formato}`), i * 400);
+  });
 }
 
-$('descargar').addEventListener('click', () => descargarTodo('svg', 'image/svg+xml'));
-$('descargarDXF').addEventListener('click', () => descargarTodo('dxf', 'application/dxf'));
+// Al pulsar SVG o DXF sale un menú para elegir con o sin el marco de la plancha.
+const menuDescarga = document.createElement('div');
+menuDescarga.className = 'menu-descarga';
+menuDescarga.hidden = true;
+menuDescarga.setAttribute('role', 'menu');
+menuDescarga.innerHTML = `
+  <button type="button" role="menuitem" data-marco="1"><i class="con-marco"></i>Con el marco de la plancha<small>Para colocar las piezas tal cual en la plancha</small></button>
+  <button type="button" role="menuitem" data-marco="0"><i class="sin-marco"></i>Sin marco<small>Solo las piezas, para moverlas a tu gusto</small></button>`;
+$('descargar').closest('.barra-descargas').appendChild(menuDescarga);
+let formatoMenu = null;
+function cerrarMenuDescarga() {
+  menuDescarga.hidden = true;
+  [$('descargar'), $('descargarDXF')].forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  formatoMenu = null;
+}
+function abrirMenuDescarga(boton, formato) {
+  const otra = formatoMenu !== formato;
+  cerrarMenuDescarga();
+  if (!otra) return; // segundo clic en el mismo botón: se cierra
+  formatoMenu = formato;
+  boton.setAttribute('aria-expanded', 'true');
+  menuDescarga.dataset.formato = formato.toUpperCase();
+  menuDescarga.hidden = false;
+  const barra = boton.closest('.barra-descargas').getBoundingClientRect();
+  const r = boton.getBoundingClientRect();
+  const ancho = menuDescarga.offsetWidth;
+  menuDescarga.style.left = `${Math.max(0, Math.min(r.left - barra.left, barra.width - ancho))}px`;
+  menuDescarga.querySelector('button').focus();
+}
+[['descargar', 'svg'], ['descargarDXF', 'dxf']].forEach(([id, f]) => {
+  const b = $(id);
+  b.setAttribute('aria-haspopup', 'menu');
+  b.setAttribute('aria-expanded', 'false');
+  b.addEventListener('click', (ev) => { ev.stopPropagation(); abrirMenuDescarga(b, f); });
+});
+menuDescarga.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-marco]');
+  if (!b || !formatoMenu) return;
+  const f = formatoMenu;
+  descargarTodo(f, f === 'svg' ? 'image/svg+xml' : 'application/dxf', b.dataset.marco === '1');
+  cerrarMenuDescarga();
+});
+document.addEventListener('click', (ev) => { if (!menuDescarga.hidden && !menuDescarga.contains(ev.target)) cerrarMenuDescarga(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !menuDescarga.hidden) cerrarMenuDescarga(); });
 
 // Pieza de prueba de kerf: solo las piezas, sin marco, para cortarlas en un retal.
 function descargarPrueba(formato, tipo, cfg = leer()) {
