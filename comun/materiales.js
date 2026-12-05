@@ -11,7 +11,7 @@ export const CURSO_PRECIOS = '26/27';
 // ancho/alto: plancha habitual de la máquina (la que se usa con material propio).
 // cama: lo más grande que acepta la máquina. grosorMax: lo más grueso que se corta en ella.
 export const MAQUINAS = {
-  trotec: { nombre: 'Trotec Speedy 100', ancho: 600, alto: 300, cama: { ancho: 600, alto: 300 }, grosorMax: 5 },
+  trotec: { nombre: 'Trotec Speedy 100', ancho: 600, alto: 300, cama: { ancho: 600, alto: 300 }, grosorMax: 6 },
   widlaser: { nombre: 'Widlaser 900', ancho: 1200, alto: 800, cama: { ancho: 1300, alto: 900 }, grosorMax: 10 },
 };
 
@@ -89,4 +89,17 @@ export function aspectoDe(material) {
   if (id.startsWith('metaEspejo')) return 'metaEspejo';
   if (id.startsWith('meta')) return 'metaTransparente';
   return 'mdf';
+}
+
+/**
+ * Nota para el grosor de un material del catálogo: si es el nominal, pide medirlo; si se ha
+ * cambiado, recuerda el nominal. Las planchas casi nunca miden lo que dicen (un metacrilato
+ * «de 5» puede tener 5,4): el material manda en aspecto y coste, el grosor medido en las piezas.
+ */
+export function notaGrosor(m, g) {
+  if (!m) return '';
+  const f = (x) => Number(x.toFixed(2)).toLocaleString('es-ES');
+  return Math.abs(g - m.grosor) < 1e-6
+    ? `Grosor nominal: ${f(m.grosor)} mm. Mide la plancha con un calibre y pon lo que dé: casi nunca es exacto.`
+    : `Grosor medido: ${f(g)} mm (nominal ${f(m.grosor)} mm). Las piezas se ajustan a este grosor.`;
 }

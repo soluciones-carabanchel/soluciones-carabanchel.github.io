@@ -4,7 +4,7 @@ import { construirDibujo, aSVG, aDXF } from './exportar.js';
 import { dibujoPruebaKerf, kerfsDePrueba, fmtKerf } from './prueba-kerf.js';
 import { prepararUnidades } from '../comun/unidades.js';
 import { prepararVentana } from '../comun/ventana.js';
-import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros, aspectoDe } from '../comun/materiales.js';
+import { MAQUINAS, MATERIALES, materialesLaser, formatosPara, euros, aspectoDe, notaGrosor } from '../comun/materiales.js';
 
 // Familias de cajas: todas usan esta misma app. La página de cada familia dice en
 // <script data-familia="…"> qué módulo añade sus piezas y campos (ver divisores/familia.js).
@@ -104,26 +104,30 @@ function rellenarMateriales() {
   $('material').value = 'mdf3';
 }
 
-/** Al elegir un material, el grosor es el suyo y no se puede cambiar. */
+/**
+ * Al elegir un material, el grosor se pone en el suyo (el nominal) y la pestaña en unas 3 veces
+ * ese grosor. El grosor se puede cambiar por el medido: las planchas casi nunca miden lo que dicen
+ * (un metacrilato «de 5» puede tener 5,4), y el material sigue mandando en aspecto y coste.
+ */
 function aplicarMaterial() {
   const m = MATERIALES.find((x) => x.id === $('material').value);
-  const grosor = form.elements.grosor;
-  grosor.readOnly = !!m;
-  grosor.title = m ? `El grosor lo fija el material (${m.nombre}). Para escribirlo, elige «Retal o material propio».` : '';
   if (m) {
-    grosor.value = m.grosor;
+    form.elements.grosor.value = m.grosor;
     form.elements.pestana.value = Math.round(3 * m.grosor); // recomendado: unas 3 veces el grosor
   }
 }
 
 function notaMaterial(cfg) {
+  $('nombreGrosor').textContent = cfg.material && Math.abs(cfg.grosor - cfg.material.grosor) > 1e-6 ? 'Grosor medido' : 'Grosor';
   $('notaMaterial').textContent = !cfg.material ? 'Sin coste: pon el grosor real de tu material.'
     : cfg.maquina === 'otra' ? 'Con otra medida se entiende que es un retal o material propio: sin coste.'
-      : 'El grosor es el del material. Se cobra la plancha entera, aunque sobre material.';
+      : 'Se cobra la plancha entera, aunque sobre material.';
+  const nota = $('notaGrosor');
+  if (nota) nota.textContent = notaGrosor(cfg.material, cfg.grosor);
 }
 
 /**
- * Cada máquina corta hasta un grosor (la Trotec, 5 mm): las que no sirven para el
+ * Cada máquina corta hasta un grosor (la Trotec, 6 mm): las que no sirven para el
  * grosor elegido se desactivan y, si estaba elegida una de ellas, se cambia a otra.
  * Devuelve el aviso que hay que mostrar, si se cambió de máquina.
  */
@@ -210,9 +214,10 @@ function actualizar() {
   recordar();
   familia.alActualizar?.(cfg);
   {
-    const d = dibujoPruebaKerf(cfg);
+    const esp = familia.pruebaEspigas?.(cfg) ?? null;
+    const d = dibujoPruebaKerf(cfg, esp);
     const ks = kerfsDePrueba(cfg.kerf).map(fmtKerf).join(' · ');
-    $('notaPrueba').textContent = `Tres esquinas con kerf ${ks} mm, grabado en cada pieza. Ocupa ${fmt(d.ancho, 0)} × ${fmt(d.alto, 0)} mm, sin marco: córtala en un retal y quédate con la que encaje justa.`;
+    $('notaPrueba').textContent = `Tres esquinas con pestañas de ${fmt(Math.max(3, cfg.pestana || 3 * cfg.grosor))} mm y kerf ${ks} mm, grabado en cada pieza.${familia.notaPruebaEspigas?.(esp) ?? ''} Ocupa ${fmt(d.ancho, 0)} × ${fmt(d.alto, 0)} mm, sin marco: córtala en un retal y quédate con la que encaje justa.`;
   }
   const queMedidas = cfg.interiores ? 'interiores' : 'exteriores';
   $('nombreMedidas').textContent = `Medidas ${queMedidas}`;
@@ -301,8 +306,9 @@ function actualizar() {
       const que = [h.titulo, n > 1 ? `plancha ${i + 1} de ${n}` : ''].filter(Boolean).join(' · ');
       archivos.push({
         nombre: base + sufijo,
+        dibujo,
+        titulo: que ? `${titulo} · ${que}` : titulo,
         svg: aSVG(dibujo, que ? `${titulo} · ${que}` : titulo),
-        dxf: aDXF(dibujo),
       });
       figuras.push(`${h.titulo ? `${h.titulo} · ` : ''}${n > 1 ? `Plancha ${i + 1} de ${n} · ` : ''}${pl.colocadas.map((c) => c.pieza.nombre).join(', ')}`);
     });
@@ -352,17 +358,66 @@ function descargar(contenido, tipo, nombre) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** Descarga un archivo por plancha, con una pausa para que el navegador no se salte ninguno. */
-function descargarTodo(formato, tipo) {
-  archivos.forEach((a, i) => setTimeout(() => descargar(a[formato], tipo, `${a.nombre}.${formato}`), i * 400));
+/**
+ * Descarga un archivo por plancha, con una pausa para que el navegador no se salte ninguno.
+ * marco: con el rectángulo magenta de la plancha (no se corta) o solo las piezas.
+ */
+function descargarTodo(formato, tipo, marco = true) {
+  archivos.forEach((a, i) => {
+    const d = marco ? a.dibujo : { ...a.dibujo, marco: null };
+    const contenido = formato === 'svg' ? aSVG(d, a.titulo) : aDXF(d);
+    setTimeout(() => descargar(contenido, tipo, `${a.nombre}${marco ? '' : '_sin-marco'}.${formato}`), i * 400);
+  });
 }
 
-$('descargar').addEventListener('click', () => descargarTodo('svg', 'image/svg+xml'));
-$('descargarDXF').addEventListener('click', () => descargarTodo('dxf', 'application/dxf'));
+// Al pulsar SVG o DXF sale un menú para elegir con o sin el marco de la plancha.
+const menuDescarga = document.createElement('div');
+menuDescarga.className = 'menu-descarga';
+menuDescarga.hidden = true;
+menuDescarga.setAttribute('role', 'menu');
+menuDescarga.innerHTML = `
+  <button type="button" role="menuitem" data-marco="1"><i class="con-marco"></i>Con el marco de la plancha<small>Para colocar las piezas tal cual en la plancha</small></button>
+  <button type="button" role="menuitem" data-marco="0"><i class="sin-marco"></i>Sin marco<small>Solo las piezas, para moverlas a tu gusto</small></button>`;
+$('descargar').closest('.barra-descargas').appendChild(menuDescarga);
+let formatoMenu = null;
+function cerrarMenuDescarga() {
+  menuDescarga.hidden = true;
+  [$('descargar'), $('descargarDXF')].forEach((b) => b.setAttribute('aria-expanded', 'false'));
+  formatoMenu = null;
+}
+function abrirMenuDescarga(boton, formato) {
+  const otra = formatoMenu !== formato;
+  cerrarMenuDescarga();
+  if (!otra) return; // segundo clic en el mismo botón: se cierra
+  formatoMenu = formato;
+  boton.setAttribute('aria-expanded', 'true');
+  menuDescarga.dataset.formato = formato.toUpperCase();
+  menuDescarga.hidden = false;
+  const barra = boton.closest('.barra-descargas').getBoundingClientRect();
+  const r = boton.getBoundingClientRect();
+  const ancho = menuDescarga.offsetWidth;
+  menuDescarga.style.left = `${Math.max(0, Math.min(r.left - barra.left, barra.width - ancho))}px`;
+  menuDescarga.querySelector('button').focus();
+}
+[['descargar', 'svg'], ['descargarDXF', 'dxf']].forEach(([id, f]) => {
+  const b = $(id);
+  b.setAttribute('aria-haspopup', 'menu');
+  b.setAttribute('aria-expanded', 'false');
+  b.addEventListener('click', (ev) => { ev.stopPropagation(); abrirMenuDescarga(b, f); });
+});
+menuDescarga.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-marco]');
+  if (!b || !formatoMenu) return;
+  const f = formatoMenu;
+  descargarTodo(f, f === 'svg' ? 'image/svg+xml' : 'application/dxf', b.dataset.marco === '1');
+  cerrarMenuDescarga();
+});
+document.addEventListener('click', (ev) => { if (!menuDescarga.hidden && !menuDescarga.contains(ev.target)) cerrarMenuDescarga(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !menuDescarga.hidden) cerrarMenuDescarga(); });
 
 // Pieza de prueba de kerf: solo las piezas, sin marco, para cortarlas en un retal.
 function descargarPrueba(formato, tipo, cfg = leer()) {
-  const d = dibujoPruebaKerf(cfg);
+  const d = dibujoPruebaKerf(cfg, familia.pruebaEspigas?.(cfg) ?? null);
   const nombre = `prueba-kerf-${cfg.material?.id ?? `${fmt(cfg.grosor)}mm`}`;
   descargar(formato === 'svg' ? aSVG(d, 'Prueba de kerf') : aDXF(d), tipo, `${nombre}.${formato}`);
 }

@@ -8,18 +8,18 @@
 // Cada línea seguida de tramos es un divisor (una pieza). Sus encuentros:
 // - Cruce (X): media madera. Los divisores horizontales de la planta llevan la ranura
 //   desde arriba y los verticales desde abajo; cada ranura llega a la mitad del alto.
-// - En T: el que acaba se para en la cara del que sigue y entra en él con una espiga, por
+// - En T: el que acaba se para en la cara del que sigue y entra en él con una lengüeta, por
 //   un agujero (corte interior) del que sigue.
 // - Esquina en L: los dos llegan a la esquina con pestañas alternas, como las de la caja.
 // - Extremo suelto: acaba en la línea. Solo aguanta si el divisor va encajado o pegado.
 // Contra las paredes:
 // - 'sueltos': los divisores se paran a HOLGURA de la pared y se pueden sacar.
-// - 'encajados': atraviesan la pared con una espiga, por un agujero de la pared.
+// - 'encajados': atraviesan la pared con una lengüeta, por un agujero de la pared.
 //   Con cfg.fondoEncajado, además, cada tramo (de línea a línea de la cuadrícula) lleva
-//   abajo una espiga que atraviesa el fondo por un agujero y queda a ras por debajo.
+//   abajo una lengüeta que atraviesa el fondo por un agujero y queda a ras por debajo.
 //
 // Los divisores pueden ser de otro material que la caja: cfg.grosorDivisores (si no se da,
-// el de la caja). Ranuras, agujeros y reparto usan ese grosor; las espigas que entran en
+// el de la caja). Ranuras, agujeros y reparto usan ese grosor; las lengüetas que entran en
 // la pared miden lo que la pared.
 
 import { piezasCaja, ensamblarCaja, compensarKerf, tramos } from '../geometria.js';
@@ -30,7 +30,7 @@ export const HOLGURA = 0.5; // por extremo, divisores sueltos contra la pared
 /** Grosor de los divisores: el suyo si se ha elegido otro material, si no el de la caja. */
 export const grosorDivisores = (cfg) => (cfg.grosorDivisores > 0 ? cfg.grosorDivisores : cfg.grosor);
 
-/** Pestaña de los divisores (esquinas en L y espigas): la suya si son de otro material, si no la de la caja. */
+/** Pestaña de los divisores (esquinas en L y lengüetas): la suya si son de otro material, si no la de la caja. */
 export const pestanaDivisores = (cfg) => (cfg.pestanaDivisores > 0 ? cfg.pestanaDivisores : cfg.pestana);
 
 /** Medidas útiles: hueco interior, alto de los divisores y posición de cada línea de la cuadrícula. */
@@ -38,7 +38,10 @@ export function medidasRejilla(cfg) {
   const t = cfg.grosor;
   const rj = cfg.rejilla ?? rejillaIgual(3, 2);
   const interior = { ancho: cfg.ancho - 2 * t, fondo: cfg.fondo - 2 * t, alto: cfg.alto - t };
-  const altoDivisor = interior.alto - Math.max(0, cfg.rebaje || 0);
+  // El alto de los divisores sale del rebaje o, si se ha escrito, es ese (sin pasar del borde).
+  const altoDivisor = cfg.modoAlto === 'alto' && cfg.altoDivisor > 0
+    ? Math.min(cfg.altoDivisor, interior.alto)
+    : interior.alto - Math.max(0, cfg.rebaje || 0);
   // Ejes de las líneas en coordenadas de la caja. En Y se da la vuelta: la fila 0 es la trasera.
   const X = rj.xs.map((f) => t + f * interior.ancho);
   const Y = rj.ys.map((f) => t + (1 - f) * interior.fondo);
@@ -46,6 +49,9 @@ export function medidasRejilla(cfg) {
 }
 
 /** Espiga: alto y altura de arranque (desde la base del divisor). */
+/** Lengüeta de los divisores de esta caja: { a, b } a lo alto del divisor (para la prueba). */
+export const espigaDe = (cfg) => espiga(medidasRejilla(cfg).altoDivisor, grosorDivisores(cfg), pestanaDivisores(cfg));
+
 function espiga(hd, td, pestana) {
   const alto = Math.max(Math.min(hd - 2 * td, 2 * pestana, hd * 0.5), Math.min(hd, 2 * td));
   return { a: (hd - alto) / 2, b: (hd + alto) / 2 };
@@ -64,8 +70,8 @@ function dedos(hd, pestana, tipo) {
  * Contorno de un divisor, antihorario, en su propio plano (x a lo largo, y hacia arriba).
  * El cuerpo va de x = s0 a x = s1 y de y = 0 a y = hd.
  * ranuras: [{ s, ancho, desde: 'arriba'|'abajo' }] (s: cara de menor x), de hd/2 de hondo.
- * izq, der: salientes de cada extremo [{ a, b, largo }] (espigas o pestañas), de y = a a y = b.
- * patas: espigas hacia abajo [{ s, ancho, largo }] (s: lado de menor x), para encajar en el fondo.
+ * izq, der: salientes de cada extremo [{ a, b, largo }] (lengüetas o pestañas), de y = a a y = b.
+ * patas: lengüetas hacia abajo [{ s, ancho, largo }] (s: lado de menor x), para encajar en el fondo.
  */
 function contornoDivisor(s0, s1, hd, ranuras, izq, der, patas = []) {
   const m = hd / 2;
@@ -102,9 +108,15 @@ function limpiar(pts) {
   return r;
 }
 
-/** Agujero rectangular (x, y esquina de menor coordenada), encogido k/2 por lado por el kerf. */
-const agujero = (x, y, w, h, k = 0) => {
-  const o = k / 2;
+/** Holgura de más por lado en los agujeros de las lengüetas, de serie (mm). */
+export const HOLGURA_ESPIGAS = 0.2;
+
+/**
+ * Agujero rectangular (x, y esquina de menor coordenada), encogido k/2 por lado por el kerf y
+ * agrandado h por lado de holgura: con muchas lengüetas, si van justas la rejilla no entra.
+ */
+const agujero = (x, y, w, h, k = 0, holgura = 0) => {
+  const o = k / 2 - holgura;
   return [[x + o, y + o], [x + w - o, y + o], [x + w - o, y + h - o], [x + o, y + h - o]];
 };
 
@@ -112,7 +124,7 @@ const agujero = (x, y, w, h, k = 0) => {
  * Los divisores con todo lo necesario para cortarlos y colocarlos.
  * Devuelve { divisores: [{ nombre, dir, centro, offset, base, w, h, contorno (sin kerf), agujeros }],
  *   paredes: { 'Frente': [agujeros], ... }, fondo: [[x, y, w, h]], hd, td, sueltos }.
- * base: lo que asoman las espigas del fondo por debajo (0 si no hay); el contorno ya va
+ * base: lo que asoman las lengüetas del fondo por debajo (0 si no hay); el contorno ya va
  * subido esa medida, para que la pieza empiece en y = 0.
  */
 function calcular(cfg) {
@@ -164,7 +176,7 @@ function calcular(cfg) {
       }
       const v = vertice(e.i, e.j);
       const p1 = horiz ? v.ar : v.iz, p2 = horiz ? v.ab : v.de; // perpendiculares que llegan aquí
-      if (p1 && p2) { // T: se para en la cara del que sigue y entra en él con una espiga
+      if (p1 && p2) { // T: se para en la cara del que sigue y entra en él con una lengüeta
         cuerpo[e.lado] = e.s - e.lado * td / 2;
         salientes[e.lado].push({ ...esp, largo: td });
       } else if (p1 || p2) { // esquina en L: pestañas alternas hasta la esquina de fuera
@@ -184,7 +196,7 @@ function calcular(cfg) {
       if (p1 && p2) ranuras.push({ s: s - td / 2, ancho: td, desde: horiz ? 'arriba' : 'abajo' });
       else if (p1 || p2) agujeros.push({ s: s - td / 2, ancho: td, ...esp });
     }
-    // Espigas del fondo: una en medio de cada tramo, lejos de las ranuras de los cruces.
+    // Lengüetas del fondo: una en medio de cada tramo, lejos de las ranuras de los cruces.
     const patas = [];
     if (conFondo) {
       for (let q = d.ja; q < d.jb; q++) {
@@ -214,11 +226,11 @@ function calcular(cfg) {
 }
 
 /** Agujeros de las paredes y del fondo en las piezas de la caja (en el fondo, x = X e y = Y). */
-function conAgujeros(piezas, paredes, fondo, t, k) {
+function conAgujeros(piezas, paredes, fondo, t, k, h = 0) {
   return piezas.map((p) => {
     const ag = p.nombre === 'Fondo'
-      ? fondo.map(([x, y, w, h]) => agujero(x, y, w, h, k))
-      : (paredes[p.nombre] ?? []).map((a) => agujero(a.x, t + a.a, a.ancho, a.b - a.a, k));
+      ? fondo.map(([x, y, w, ha]) => agujero(x, y, w, ha, k, h))
+      : (paredes[p.nombre] ?? []).map((a) => agujero(a.x, t + a.a, a.ancho, a.b - a.a, k, h));
     return ag.length ? { ...p, agujeros: ag } : p;
   });
 }
@@ -234,12 +246,13 @@ export function piezasConDivisores(cfg) {
   const { divisores, paredes, fondo } = calcular(c);
   // En frente y trasera la x de la pieza es la X de la caja; en los laterales, la Y.
   // En todas, el suelo de la pieza es y = 0 y el divisor arranca en y = t (sobre el fondo).
-  const caja = conAgujeros(piezasCaja(c), paredes, fondo, t, k);
+  const h = cfg.holguraEspigas ?? HOLGURA_ESPIGAS;
+  const caja = conAgujeros(piezasCaja(c), paredes, fondo, t, k, h);
   const kd = cfg.kerfDivisores ?? k; // los divisores de otro material tienen su propio kerf
   const piezas = divisores.map((d) => ({
     nombre: d.nombre, w: d.w, h: d.h, posTexto: d.posTexto, divisor: true,
     contorno: compensarKerf(d.contorno, kd),
-    agujeros: d.agujeros.map((a) => agujero(a.s, a.a, a.ancho, a.b - a.a, kd)),
+    agujeros: d.agujeros.map((a) => agujero(a.s, a.a, a.ancho, a.b - a.a, kd, h)),
   }));
   return [...caja, ...piezas];
 }

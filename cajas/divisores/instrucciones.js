@@ -36,6 +36,19 @@ export function svgQR(texto) {
   return `<svg class="qr" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" shape-rendering="crispEdges" role="img" aria-label="Código QR de las instrucciones"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
 
+// Pegamento según el material, por si algo queda flojo: la cola blanca no agarra en el plástico.
+const esPlastico = (m) => m?.tipo === 'Plástico';
+const gota = (a, b) => (esPlastico(a) || esPlastico(b)
+  ? (esPlastico(a) && esPlastico(b) ? 'pegamento para metacrilato' : 'cianoacrilato en gel')
+  : 'cola blanca');
+function pegamento(caja, div) {
+  const p = esPlastico(caja), q = esPlastico(div);
+  const base = 'solo si algo queda flojo: bien cortada, la caja se sujeta sola.';
+  if (!p && !q) return `Cola blanca (de carpintero), ${base}`;
+  if (p && q) return `Pegamento para metacrilato (cemento acrílico, tipo Acrifix) o cianoacrilato en gel, poca cantidad y con la habitación ventilada, ${base} La cola blanca no agarra en el plástico.`;
+  return `Cianoacrilato en gel, que pega madera con plástico; poca cantidad, ${base} La cola blanca no agarra en el plástico.`;
+}
+
 /** Dibujo de una pieza: contorno, agujeros en azul y su texto grabado en rojo, como en el plano. */
 function svgPieza(p, relleno, trazos, ancho) {
   const pts = (c) => c.map(([x, y]) => `${x.toFixed(2)},${(p.h - y).toFixed(2)}`).join(' ');
@@ -75,7 +88,7 @@ function pantallas(cfg) {
     <h3>Necesitas</h3><ul>
       <li>Las ${piezas.length} piezas.</li>
       <li>Un mazo de goma o un taco de madera (opcional).</li>
-      <li>Cola blanca, solo si algo queda flojo. Bien cortada, la caja se sujeta sola.</li>
+      <li>${pegamento(matCaja, matDiv)}</li>
     </ul>
     <p class="ins-aviso"><b>Aviso</b>Estas instrucciones se generan automáticamente a partir de tu diseño y pueden tener algún error. Si un paso no te cuadra, fíate de las piezas${cfg.etiquetas && enc ? ': los nombres grabados y los agujeros mandan' : ''}.</p>`;
 
@@ -101,12 +114,12 @@ function pantallas(cfg) {
     return `<div class="ins-grupo"><h3>${g.titulo}</h3><span class="ins-medida">${g.ps.length} ud. · ${n1(p0.w)} × ${n1(p0.h)} mm${mat}</span>
       <div class="ins-figs">${g.ps.map((n) => { const p = P(n); return svgPieza(p, relleno(p), trazosDe(p), ancho); }).join('')}</div></div>`;
   }).join('')}</div>
-    <p class="ins-leyenda">Todas a la misma escala.${enc ? ` En <b style="color:${AZUL}">azul</b>, los agujeros por los que pasan las espigas de los divisores.` : ''}${cfg.etiquetas ? ` En <b style="color:${ROJO}">rojo</b>, el nombre que lleva grabado cada pieza, con su letra, tamaño y sitio.` : ''}</p>`;
+    <p class="ins-leyenda">Todas a la misma escala.${enc ? ` En <b style="color:${AZUL}">azul</b>, los agujeros por los que pasan las lengüetas de los divisores.` : ''}${cfg.etiquetas ? ` En <b style="color:${ROJO}">rojo</b>, el nombre que lleva grabado cada pieza, con su letra, tamaño y sitio.` : ''}</p>`;
 
   // Comprobación final
   const comprueba = enc
-    ? `<p>Todas las espigas tienen que quedar a ras por fuera: en las cuatro paredes${cfg.fondoEncajado ? ' y por debajo del fondo' : ''}.</p><p>La caja se sujeta sola. Si alguna unión baila, desmonta esa pieza y pon una gota de cola blanca en la espiga.</p>`
-    : '<p>La rejilla tiene que entrar y salir sin forzar, con un poco de holgura por cada lado.</p><p>Si la caja baila, pon una gota de cola blanca en las pestañas; la rejilla, mejor sin cola, para poder sacarla.</p>';
+    ? `<p>Todas las lengüetas tienen que quedar a ras por fuera: en las cuatro paredes${cfg.fondoEncajado ? ' y por debajo del fondo' : ''}.</p><p>La caja se sujeta sola. Si alguna unión baila, desmonta esa pieza y pon una gota de ${gota(matCaja, matDiv)} en la lengüeta.</p>`
+    : `<p>La rejilla tiene que entrar y salir sin forzar, con un poco de holgura por cada lado.</p><p>Si la caja baila, pon una gota de ${gota(matCaja, matCaja)} en las pestañas; la rejilla, mejor sin pegar, para poder sacarla.</p>`;
 
   return [
     { etiqueta: 'Inicio', titulo: 'Caja con divisores', html: inicio, vista: null },
