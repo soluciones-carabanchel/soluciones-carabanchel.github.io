@@ -29,13 +29,15 @@ const conCodigos = (piezas) => piezas.map((p) => ({ ...p, nombre: codigo(p.nombr
 
 /** La configuración vista desde los divisores: su material, grosor, pestaña y kerf. */
 const cfgDivisores = (cfg) => ({ ...cfg, material: cfg.materialDivisores, grosor: grosorDivisores(cfg),
-  pestana: pestanaDivisores(cfg), kerf: cfg.kerfDivisores ?? cfg.kerf, soloDivisores: true, caja: cfg });
+  pestana: pestanaDivisores(cfg), kerf: cfg.kerfDivisores ?? cfg.kerf, soloDivisores: true, caja: cfg,
+  // con «otra medida», los divisores tienen la de su propio retal
+  plancha: cfg.maquina === 'otra' && cfg.planchaDivisores ? cfg.planchaDivisores : cfg.plancha });
 
 export default {
   titulo: 'Caja con divisores',
   archivo: 'caja-divisores',
   memoria: 'cajas-divisores:ultima',
-  campos: ['rejilla', 'modoAlto', 'rebaje', 'altoDiv', 'montaje', 'fondoEnc', 'materialDiv', 'grosorDiv', 'pestanaDiv', 'kerfDiv', 'holguraEsp'],
+  campos: ['rejilla', 'modoAlto', 'rebaje', 'altoDiv', 'montaje', 'fondoEnc', 'materialDiv', 'grosorDiv', 'pestanaDiv', 'kerfDiv', 'holguraEsp', 'planchaDivAncho', 'planchaDivAlto'],
 
   leer(f, v) {
     const md = materialDivisores(f);
@@ -48,6 +50,8 @@ export default {
       // rebaje o alto de los divisores: el que se escribe; el otro se calcula
       modoAlto: f.get('modoAlto') === 'alto' ? 'alto' : 'rebaje',
       // holgura de más por lado en los agujeros de las espigas (paredes, fondo y uniones en T)
+      planchaDivisores: v('planchaDivAncho') > 0 && v('planchaDivAlto') > 0
+        ? { nombre: 'Retal de los divisores', ancho: v('planchaDivAncho'), alto: v('planchaDivAlto') } : null,
       holguraEspigas: v('holguraEsp') >= 0 ? Math.min(v('holguraEsp'), 1) : HOLGURA_ESPIGAS,
       altoDivisor: v('altoDiv') > 0 ? v('altoDiv') : 0,
       montaje: f.get('montaje') === 'encajados' ? 'encajados' : 'sueltos',
@@ -253,6 +257,11 @@ export default {
   /** Cada vez que cambia algo: el editor se dibuja con las medidas de la caja. */
   alActualizar(cfg) {
     this.refrescarInstrucciones?.();
+    // con «otra medida» y divisores de otro material: una medida para cada retal
+    const dosRetales = cfg.maquina === 'otra' && !!this.grupos([], cfg);
+    $('planchaDiv').hidden = $('notaPlanchaDiv').hidden = !dosRetales;
+    $('nombrePlanchaAncho').textContent = dosRetales ? 'Ancho retal caja' : 'Ancho plancha';
+    $('nombrePlanchaAlto').textContent = dosRetales ? 'Alto retal caja' : 'Alto plancha';
     $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = $('campoHolgura').hidden = $('notaHolgura').hidden = cfg.montaje !== 'encajados'; // por si viene de un enlace
     this.verMaterial?.();
     // rebaje y alto: el que no se escribe se calcula
