@@ -15,9 +15,20 @@
 /* Campos fijos o calculados del apartado Divisores (rayados como el grosor de la caja). */
 .campos > label:has(input[readonly]) .nombre-fijo::after { content: ' · fijo'; font-weight: 600; }
 .campos > label:has(input[readonly]) .nombre-calculado::after { content: ' · resultado'; font-weight: 600; }
-/* Rebaje / alto de los divisores: el ⇄ solo en el campo calculado (pulsarlo lo hace editable). */
-.campos > label:not(:has(input[readonly])) [data-modo-alto] { display: none; }
-.campos > label:has(input[readonly]) [data-modo-alto] { cursor: pointer; }
+/* Rebaje / alto de los divisores: el ⇄ va sobre la raya entre los dos e intercambia cuál se escribe. */
+#filaAlto { position: relative; }
+#filaAlto > label:first-of-type { padding-right: 24px; } /* sitio para el ⇄ sin tapar flechas ni cifras */
+#filaAlto > label:nth-of-type(2) { padding-left: 26px; }
+.intercambio {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1;
+  width: 32px; height: 32px; padding: 0; border: var(--raya); background: var(--papel); color: var(--tinta);
+  font: 600 20px/1 var(--mono); cursor: pointer;
+}
+.intercambio:hover, .intercambio:focus-visible { background: var(--acento); color: var(--acento-texto); outline: 0; }
+/* Máquina con cuatro campos (dos materiales y holgura): dos filas de dos. */
+#filaKerf.cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#filaKerf.cuatro > label:nth-child(3) { border-left: 0; }
+#filaKerf.cuatro > label:nth-child(n + 3) { border-top: var(--raya); }
 
 /* Máquina: kerf y prueba de kerf de los divisores, solo si van en otro material. */
 .prueba-kerf[hidden], .campos > label[hidden] { display: none; }

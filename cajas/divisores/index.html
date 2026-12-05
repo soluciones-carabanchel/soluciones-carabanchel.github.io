@@ -71,10 +71,11 @@
               <label>Pestaña <span class="unidad"><input type="number" name="pestanaDiv" value="9" min="2" step="0.5" inputmode="decimal"></span></label>
             </div>
             <small class="nota-campo" id="notaGrosorDiv" hidden></small>
-            <div class="campos dos separado">
-              <label for="rebaje"><span class="cab-campo"><span class="nombre-calculado">Rebaje</span><button type="button" class="boton-modo" data-modo-alto="rebaje" title="Escribir el rebaje" aria-label="Escribir el rebaje">⇄</button></span> <span class="unidad"><input type="number" name="rebaje" id="rebaje" value="0" min="0" step="1" inputmode="decimal"></span></label>
-              <label for="altoDiv"><span class="cab-campo"><span class="nombre-calculado">Alto</span><button type="button" class="boton-modo" data-modo-alto="alto" title="Escribir el alto de los divisores" aria-label="Escribir el alto de los divisores">⇄</button></span> <span class="unidad"><input type="number" name="altoDiv" id="altoDiv" value="77" min="1" step="1" inputmode="decimal" readonly tabindex="-1" aria-label="Alto de los divisores"></span></label>
+            <div class="campos dos separado" id="filaAlto">
+              <label for="rebaje"><span class="nombre-calculado">Rebaje</span> <span class="unidad"><input type="number" name="rebaje" id="rebaje" value="0" min="0" step="1" inputmode="decimal"></span></label>
+              <label for="altoDiv"><span class="nombre-calculado">Alto</span> <span class="unidad"><input type="number" name="altoDiv" id="altoDiv" value="77" min="1" step="1" inputmode="decimal" readonly tabindex="-1" aria-label="Alto de los divisores"></span></label>
               <input type="hidden" name="modoAlto" value="rebaje">
+              <button type="button" class="intercambio" id="cambiarAlto" title="Cambiar el que escribes: rebaje o alto" aria-label="Cambiar entre escribir el rebaje o el alto">⇄</button>
             </div>
             <small class="nota-campo">Rebaje: cuánto quedan los divisores por debajo del borde de la caja; con 0 llegan arriba del todo. Alto: lo que miden los divisores, sin contar espigas. Con ⇄ eliges cuál escribes; el otro se calcula.</small>
             <div class="opciones separado" role="radiogroup" aria-label="Montaje de los divisores">
@@ -112,12 +113,10 @@
               <label>Separación <span class="unidad"><input type="number" name="separacion" value="3" min="0" max="20" step="0.5" inputmode="decimal"></span></label>
               <label><span id="nombreKerf">Kerf</span> <span class="unidad"><input type="number" name="kerf" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span></label>
               <label id="campoKerfDiv" hidden title="Kerf de los divisores">Kerf div. <span class="unidad"><input type="number" name="kerfDiv" value="0.15" min="0" max="1" step="0.01" inputmode="decimal"></span></label>
+              <label id="campoHolgura" title="Holgura de los agujeros de las espigas, por cada lado">Holgura <span class="unidad"><input type="number" name="holguraEsp" value="0.2" min="0" max="1" step="0.05" inputmode="decimal"></span></label>
             </div>
             <small class="nota-campo">Separación: espacio entre piezas en la plancha. Kerf: el grosor del corte; se compensa para que las piezas salgan a medida. Si las pestañas quedan flojas, súbelo; si no entran, bájalo.</small>
-            <div class="campos dos separado" id="campoHolgura">
-              <label>Holgura espigas <span class="unidad"><input type="number" name="holguraEsp" value="0.2" min="0" max="1" step="0.05" inputmode="decimal"></span></label>
-            </div>
-            <small class="nota-campo" id="notaHolgura">Holgura: de más, por cada lado, en los agujeros por donde pasan las espigas. Con tantas espigas, si van justas no entra la rejilla; las pestañas de las esquinas siguen ajustadas con el kerf.</small>
+            <small class="nota-campo" id="notaHolgura">Holgura: lo que se agranda cada agujero de las espigas por cada uno de sus cuatro lados (con 0,2, el agujero queda 0,4 mm más ancho y 0,4 mm más alto). Con tantas espigas, si van justas no entra la rejilla; las pestañas de las esquinas siguen ajustadas con el kerf.</small>
             <div class="prueba-kerf separado">
               <span id="nombrePrueba">Pieza de prueba de kerf</span>
               <button type="button" class="boton-chico" id="pruebaSVG">↓ SVG</button>

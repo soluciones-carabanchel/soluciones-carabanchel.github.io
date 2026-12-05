@@ -163,7 +163,7 @@ export default {
       $('notaGrosorDiv').hidden = !otro || !md.material;
       $('filaMaterialDiv').hidden = !otro;
       $('campoKerfDiv').hidden = $('pruebaDiv').hidden = $('notaPruebaDiv').hidden = !otro;
-      $('filaKerf').classList.toggle('dos', !otro);
+      this.filaKerf?.();
       $('nombreKerf').textContent = otro ? 'Kerf caja' : 'Kerf';
       $('nombrePrueba').textContent = otro ? 'Prueba de kerf · caja' : 'Pieza de prueba de kerf';
       const g = parseFloat(String(form.elements.grosorDiv.value).replace(',', '.'));
@@ -186,12 +186,22 @@ export default {
     $('pruebaDivSVG').addEventListener('click', () => prueba('svg', 'image/svg+xml'));
     $('pruebaDivDXF').addEventListener('click', () => prueba('dxf', 'application/dxf'));
     this.verMaterial = verMaterial;
-    // ⇄ en el campo calculado (rebaje o alto): pasa a escribirse ese; los valores no cambian.
-    form.querySelectorAll('[data-modo-alto]').forEach((b) => b.addEventListener('click', () => {
-      form.elements.modoAlto.value = b.dataset.modoAlto;
+    // ⇄ entre rebaje y alto: intercambia cuál se escribe; los valores no cambian.
+    $('cambiarAlto').addEventListener('click', () => {
+      const m = form.elements.modoAlto;
+      m.value = m.value === 'alto' ? 'rebaje' : 'alto';
       actualizar();
-      form.elements[b.dataset.modoAlto === 'alto' ? 'altoDiv' : 'rebaje'].focus();
-    }));
+      form.elements[m.value === 'alto' ? 'altoDiv' : 'rebaje'].focus();
+    });
+    // Fila de Máquina: separación, kerf (y kerf div.) y holgura (solo encajados). Con cuatro, dos filas.
+    this.filaKerf = () => {
+      const otro = materialDivisores(new FormData(form)).id !== 'igual';
+      const enc = form.elements.montaje.value === 'encajados';
+      $('campoHolgura').hidden = $('notaHolgura').hidden = !enc;
+      const n = 2 + otro + enc;
+      $('filaKerf').classList.toggle('dos', n === 2);
+      $('filaKerf').classList.toggle('cuatro', n === 4);
+    };
     // Instrucciones: el botón abre un panel con el QR y el enlace (…/?instrucciones#caja);
     // en el móvil se siguen paso a paso. No se guardan: el enlace lleva la caja.
     const panel = $('panelInstrucciones');
@@ -243,7 +253,7 @@ export default {
     };
     pestanas.forEach((b) => b.addEventListener('click', () => ver(b.dataset.vista)));
     ver('editor');
-    const verFondo = () => { $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = $('campoHolgura').hidden = $('notaHolgura').hidden = form.elements.montaje.value !== 'encajados'; };
+    const verFondo = () => { $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = form.elements.montaje.value !== 'encajados'; this.filaKerf(); };
     form.elements.montaje.forEach((r) => r.addEventListener('change', verFondo));
     verFondo();
   },
@@ -262,7 +272,8 @@ export default {
     $('planchaDiv').hidden = $('notaPlanchaDiv').hidden = !dosRetales;
     $('nombrePlanchaAncho').textContent = dosRetales ? 'Ancho retal caja' : 'Ancho plancha';
     $('nombrePlanchaAlto').textContent = dosRetales ? 'Alto retal caja' : 'Alto plancha';
-    $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = $('campoHolgura').hidden = $('notaHolgura').hidden = cfg.montaje !== 'encajados'; // por si viene de un enlace
+    $('campoFondoEnc').hidden = $('notaFondoEnc').hidden = cfg.montaje !== 'encajados'; // por si viene de un enlace
+    this.filaKerf?.();
     this.verMaterial?.();
     // rebaje y alto: el que no se escribe se calcula
     const M = medidasRejilla(cfg);
