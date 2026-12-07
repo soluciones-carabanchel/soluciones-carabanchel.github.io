@@ -42,7 +42,7 @@
 
     /* Revisión en dos columnas: 3D casi cuadrado (algo vertical) a la izquierda, información a la derecha */
     .revision { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-    .col3d { position: sticky; top: 16px; display: flex; flex-direction: column; }
+    .col3d { position: sticky; top: calc(var(--alto-cabecera) + 16px); display: flex; flex-direction: column; }
     .colinfo { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
     .lienzo3d.grande { aspect-ratio: 5 / 6; max-height: calc(100vh - 120px); min-height: 380px; border: var(--raya); background: var(--gris); }
     .lienzo3d .vacio { cursor: pointer; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; font: 900 28px/1.05 var(--titulos); text-transform: uppercase; }

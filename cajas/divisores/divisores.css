@@ -52,7 +52,7 @@
 /* Instrucciones de montaje (?instrucciones): sustituyen a la app; pensadas para el móvil. */
 .modo-instrucciones > main:not(.instrucciones), .modo-instrucciones > footer { display: none; }
 .instrucciones { max-width: 1100px; margin: 0 auto; padding: 0 16px 96px; }
-.ins-cab { position: sticky; top: 0; z-index: 2; background: var(--papel); border-bottom: var(--raya); padding: 12px 0 10px; }
+.ins-cab { position: sticky; top: var(--alto-cabecera); z-index: 2; background: var(--papel); border-bottom: var(--raya); padding: 12px 0 10px; }
 .ins-cab > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .ins-sello { font: 600 12px var(--mono); text-transform: uppercase; }
 .ins-app { font: 13px var(--mono); color: var(--tinta); }
@@ -62,7 +62,7 @@
 .ins-progreso button[aria-current="true"] { background: var(--acento); color: var(--acento-texto); }
 .ins-cuerpo { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 16px; }
 .sin3d .ins-cuerpo { grid-template-columns: minmax(0, 1fr); }
-.ins-3d { position: sticky; top: 110px; border: var(--raya); }
+.ins-3d { position: sticky; top: calc(var(--alto-cabecera) + 110px); border: var(--raya); }
 .ins-visor { aspect-ratio: 4 / 3; background: #f2f2ee; }
 .ins-gira { display: block; padding: 6px 10px; border-top: var(--raya); font: 12px var(--mono); color: var(--suave); }
 .ins-texto { font-size: 17px; line-height: 1.5; }
