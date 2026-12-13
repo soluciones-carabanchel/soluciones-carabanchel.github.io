@@ -376,38 +376,128 @@ function mostrar3D(op) {
 
 // --- Cotas en el 3D: medidas generales y altura libre de cada hueco --------------------
 
-function etiqueta(texto, alto) {
+const V = (p) => new THREE.Vector3(...p);
+
+function lienzoTexto(texto, { color = '#000', fondo = null, peso = 600 } = {}) {
   const lienzo = document.createElement('canvas');
-  const px = 64;
+  const px = 96;
   const ctx = lienzo.getContext('2d');
-  ctx.font = `600 ${px}px "IBM Plex Mono", monospace`;
-  const w = Math.ceil(ctx.measureText(texto).width) + px * 0.6;
-  lienzo.width = w; lienzo.height = px * 1.4;
-  ctx.font = `600 ${px}px "IBM Plex Mono", monospace`;
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, lienzo.width, lienzo.height);
-  ctx.fillStyle = '#ff2e93'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(texto, lienzo.width / 2, lienzo.height / 2 + px * 0.04);
+  const fuente = `${peso} ${px}px "IBM Plex Mono", monospace`;
+  ctx.font = fuente;
+  const w = Math.ceil(ctx.measureText(texto).width) + (fondo ? px * 0.7 : px * 0.1);
+  lienzo.width = w; lienzo.height = Math.round(px * (fondo ? 1.45 : 1.15));
+  ctx.font = fuente;
+  if (fondo) { ctx.fillStyle = fondo; ctx.fillRect(0, 0, lienzo.width, lienzo.height); }
+  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(texto, lienzo.width / 2, lienzo.height / 2 + px * 0.05);
   const tex = new THREE.CanvasTexture(lienzo);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  sp.scale.set((alto * lienzo.width) / lienzo.height, alto, 1);
-  sp.renderOrder = 10;
-  return sp;
+  tex.anisotropy = 4;
+  return { tex, aspecto: lienzo.width / lienzo.height };
 }
 
-/** Cota de a a b (puntos [x, y, z]) con sus topes; el texto en medio. tope: hacia dónde van las rayitas. */
-function cota(g, a, b, texto, tope, alto) {
-  const mat = new THREE.LineBasicMaterial({ color: '#ff2e93', depthTest: false });
-  const v = (p) => new THREE.Vector3(...p);
-  const pts = [v(a), v(b)];
-  for (const p of [a, b]) pts.push(v(p).addScaledVector(v(tope), -1), v(p).addScaledVector(v(tope), 1));
+/** Texto que mira siempre a la cámara. */
+function textoSprite(g, texto, centro, alto, op) {
+  const { tex, aspecto } = lienzoTexto(texto, op);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(alto * aspecto, alto, 1);
+  sp.position.copy(centro);
+  sp.renderOrder = 11;
+  g.add(sp);
+}
+
+/** Texto apoyado en un plano, como en un plano dibujado: u = sentido de lectura, n = normal. */
+function textoPlano(g, texto, centro, alto, u, n, op, encima = true) {
+  const { tex, aspecto } = lienzoTexto(texto, op);
+  const geo = new THREE.PlaneGeometry(alto * aspecto, alto);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: !encima, side: THREE.DoubleSide }));
+  const x = V(u).normalize(), z = V(n).normalize(), y = new THREE.Vector3().crossVectors(z, x);
+  m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+  m.position.copy(centro);
+  m.renderOrder = 11;
+  g.add(m);
+}
+
+function segmentos(g, pts, color, { trazos = false, opacidad = 1, encima = true } = {}) {
   const geo = new THREE.BufferGeometry().setFromPoints(pts);
-  const linea = new THREE.LineSegments(geo, mat);
-  linea.renderOrder = 9;
-  g.add(linea);
-  const e = etiqueta(texto, alto);
-  e.position.copy(v(a).add(v(b)).multiplyScalar(0.5));
-  g.add(e);
+  const mat = trazos
+    ? new THREE.LineDashedMaterial({ color, dashSize: 12, gapSize: 8, depthTest: !encima, transparent: opacidad < 1, opacity: opacidad })
+    : new THREE.LineBasicMaterial({ color, depthTest: !encima, transparent: opacidad < 1, opacity: opacidad });
+  const l = new THREE.LineSegments(geo, mat);
+  if (trazos) l.computeLineDistances();
+  l.renderOrder = 10;
+  g.add(l);
+}
+
+function triangulo(g, punta, dir, perp, largo, color) {
+  const p = V(punta), d = V(dir).normalize(), q = V(perp).normalize();
+  const b = p.clone().addScaledVector(d, -largo);
+  const pts = [p, b.clone().addScaledVector(q, largo * 0.3), b.clone().addScaledVector(q, -largo * 0.3)];
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, depthTest: false, side: THREE.DoubleSide }));
+  m.renderOrder = 10;
+  g.add(m);
+}
+
+/**
+ * Una cota de a a b (puntos del mueble). fuera: hacia dónde se aparta la línea de cota
+ * (vector con la distancia); n: normal del plano en que se dibuja.
+ */
+function cota(g, a, b, texto, fuera, n, est) {
+  const A = V(a).add(V(fuera)), B = V(b).add(V(fuera));
+  const d = B.clone().sub(A).normalize();
+  const f = V(fuera).length() > 0 ? V(fuera).normalize() : new THREE.Vector3().crossVectors(V(n), d).normalize();
+  const k = est.k;
+  const pts = [A, B];
+  if (est.referencias && V(fuera).length() > 0) {
+    // líneas de referencia desde el mueble hasta pasar un poco la línea de cota
+    for (const [p, q] of [[a, A], [b, B]]) pts.push(V(p).addScaledVector(f, k * 0.4), q.clone().addScaledVector(f, k * 0.8));
+  }
+  if (est.remate === 'oblicua') {
+    const o = d.clone().add(f).normalize().multiplyScalar(k * 0.7);
+    for (const p of [A, B]) pts.push(p.clone().sub(o), p.clone().add(o));
+  } else if (est.remate === 'raya') {
+    for (const p of [A, B]) pts.push(p.clone().addScaledVector(f, -k * 0.6), p.clone().addScaledVector(f, k * 0.6));
+  }
+  segmentos(g, pts, est.color, { opacidad: est.opacidad ?? 1, encima: !est.suelo });
+  if (est.remate === 'flecha') {
+    triangulo(g, A, d.clone().negate(), f, k * 1.6, est.color);
+    triangulo(g, B, d, f, k * 1.6, est.color);
+  }
+  const medio = A.clone().add(B).multiplyScalar(0.5);
+  if (est.plano) {
+    // el texto, encima de la línea (hacia fuera), leyéndose de abajo arriba o de izquierda a derecha
+    const u = Math.abs(d.z) > 0.9 ? new THREE.Vector3(0, 0, 1) : d.x < -0.1 || d.y < -0.1 ? d.clone().negate() : d;
+    const c = medio.clone().addScaledVector(f, est.letra * 0.62);
+    textoPlano(g, texto, c, est.letra, u, n, est.texto, !est.suelo);
+  } else {
+    textoSprite(g, texto, medio, est.letra, est.texto);
+  }
+}
+
+/**
+ * Altura libre de un hueco, en la pared de dentro (plano x = x0, mirando hacia +X): una
+ * línea vertical rosa con topes que se corta para dejar sitio al texto, que va de abajo arriba.
+ * Se tapa con el resto del mueble como si estuviera pintada en la madera.
+ */
+function cotaHueco(g, x0, y, z0, z1, texto, letra, k) {
+  const { tex, aspecto } = lienzoTexto(texto, { color: '#ff2e93', peso: 600 });
+  const largoTexto = letra * aspecto;
+  const zm = (z0 + z1) / 2;
+  const hueco = Math.min(largoTexto / 2 + letra * 0.4, (z1 - z0) / 2 - k);
+  const P = (yy, zz) => new THREE.Vector3(x0, yy, zz);
+  const tope = k * 1.6;
+  const pts = [P(y, z0), P(y, zm - hueco), P(y, zm + hueco), P(y, z1),
+    P(y - tope, z0), P(y + tope, z0), P(y - tope, z1), P(y + tope, z1)];
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  g.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: '#ff2e93' })));
+  if ((z1 - z0) < largoTexto + letra) return; // no cabe el texto: solo la línea
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(largoTexto, letra),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
+  // lee de abajo arriba, con la cabeza del texto hacia el frente
+  m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0)));
+  m.position.copy(P(y, zm));
+  g.add(m);
 }
 
 function ponerCotas() {
@@ -420,21 +510,26 @@ function ponerCotas() {
   if (!ultimo || ultimo.error || !$('verCotas').checked) return;
   const { alto: A, ancho: W, fondo: F, grosor: e } = ultimo.cfg;
   const grande = Math.max(A, W, F);
-  const off = grande * 0.07, t = grande * 0.012, letra = grande * 0.036;
+  const k = grande * 0.008;
   const g = new THREE.Group();
-  // alto: a la izquierda, por delante
-  cota(g, [-off, 0, 0], [-off, 0, A], fmt(A), [t, 0, 0], letra);
-  // ancho: arriba, por delante
-  cota(g, [0, -off, A], [W, -off, A], fmt(W), [0, t, 0], letra);
-  // fondo: arriba, a la derecha
-  cota(g, [W + off, 0, A], [W + off, F, A], fmt(F), [t, 0, 0], letra);
-  // huecos: altura libre de cada uno, a la derecha del frente
   const hs = huecos(ultimo.cfg);
+  const frente = [0, -1, 0], lado = [1, 0, 0], arriba = [0, 0, 1];
+  const mul = (v, s) => v.map((x) => x * s);
+
+  // Generales, como en un plano de taller: líneas negras finas, líneas de referencia,
+  // remate oblicuo y el texto apoyado en el plano. Ancho y fondo, en el suelo.
+  const gen = { color: '#111', referencias: true, remate: 'oblicua', plano: true, k, letra: grande * 0.03, texto: { color: '#111' } };
+  const off = grande * 0.08;
+  cota(g, [0, 0, 0], [0, 0, A], fmt(A), mul([-1, 0, 0], off), frente, gen);
+  // en el suelo se tapan con el mueble, como el suelo mismo (1 mm por encima, sin parpadeo)
+  const suelo = { ...gen, suelo: true };
+  cota(g, [0, 0, 1], [W, 0, 1], fmt(W), mul(frente, off), arriba, suelo);
+  cota(g, [W, 0, 1], [W, F, 1], fmt(F), mul(lado, off), arriba, suelo);
+  // Huecos: dibujados en la cara de dentro del lateral izquierdo, cerca del frente, como
+  // una medida escrita en la pared de cada hueco.
+  const yL = ultimo.cfg.rebajeFrontal + grande * 0.03;
   let z = e;
-  for (const h of hs) {
-    cota(g, [W + off * 0.6, 0, z], [W + off * 0.6, 0, z + h], fmt(h), [t * 0.8, 0, 0], letra * 0.9);
-    z += h + e;
-  }
+  for (const h of hs) { cotaHueco(g, e + 1.5, yL, z, z + h, fmt(h), grande * 0.028, k); z += h + e; }
   cotas = g;
   cotas.visible = Number($('despiece').value) === 0;
   visor.escena.add(cotas);
