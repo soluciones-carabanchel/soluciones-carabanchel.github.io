@@ -20,6 +20,9 @@
 
 .pestana-vista { border: 0; background: none; padding: 0 2px; font: inherit; text-transform: inherit; cursor: pointer; color: var(--suave); }
 .pestana-vista[aria-pressed="true"] { color: var(--tinta); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+#plano .pieza { cursor: pointer; }
+#plano .pieza:hover { fill: #ffd6ea; }
+#cabPlano:has(#soltarGiros:not([hidden])) > span { display: none; }
 .pestana-vista:hover { color: var(--tinta); }
 
 .detalle-esquina { margin: 0; border: var(--raya); }

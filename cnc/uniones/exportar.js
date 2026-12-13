@@ -37,7 +37,7 @@ export function construirDibujo(plancha, colocadas, opciones = {}) {
     entidades.push({ capa: 'exterior', pts: p.contorno.map(tr), cerrada: true, pieza: p.nombre });
     for (const a of p.agujeros ?? []) entidades.push({ capa: 'interior', pts: a.map(tr), cerrada: true });
     const w = girada ? p.h : p.w, h = girada ? p.w : p.h;
-    cajas.push({ nombre: p.nombre, x, y, w, h });
+    cajas.push({ nombre: p.nombre, x, y, w, h, girada });
     if (p.centros) {
       // holguras de la pieza de prueba, grabadas bajo cada ranura
       for (const c of p.centros) {

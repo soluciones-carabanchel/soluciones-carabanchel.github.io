@@ -13,6 +13,9 @@ const fmt = (x) => (Math.round(x * 100) / 100).toLocaleString('es-ES');
 const MATERIAL_INICIAL = 'chopo15';
 let vista = 'plancha';
 let ultimo = null; // { dibujo, prueba, nombre }
+// Giros que la persona ha fijado pulsando piezas en el plano: { nombre: 'si' | 'no' }.
+// El resto de piezas se recolocan solas para ocupar lo menos posible.
+let girosFijados = {};
 
 // --- Desplegables ---------------------------------------------------------------
 
@@ -87,7 +90,13 @@ function elegirPlancha(cfg, piezas, sep) {
   return { plancha, res: colocar(piezas, plancha.ancho, plancha.alto, cfg.margen, sep) };
 }
 
+let ultimaClave = '';
 function calcular() {
+  // El «change» que llega al salir de un campo repetiría el cálculo y volvería a dibujar
+  // el plano justo cuando se pulsa una pieza: si nada ha cambiado, no se hace nada.
+  const clave = JSON.stringify([[...new FormData(f)], girosFijados]);
+  if (clave === ultimaClave) return;
+  ultimaClave = clave;
   const cfg = leer();
   const mensajes = validar(cfg);
   $('notaGrosor').textContent = cfg.material ? notaGrosor(cfg.material, cfg.grosor) : 'Mide el tablero con el calibre y pon lo que dé.';
@@ -104,7 +113,7 @@ function calcular() {
   let dibujo = null, plancha = null, piezas = [];
   if (!hayError) {
     const giro = { auto: undefined, largo: 'no', ancho: 'si' }[cfg.veta];
-    piezas = piezasCruz(cfg).map((p) => ({ ...p, giro }));
+    piezas = piezasCruz(cfg).map((p) => ({ ...p, giro: girosFijados[p.nombre] ?? giro }));
     const r = elegirPlancha(cfg, piezas, sep);
     plancha = r.plancha;
     if (!plancha || !r.res) {
@@ -134,7 +143,7 @@ function calcular() {
     prueba.esPrueba = true;
   }
 
-  if (!hayError && !mensajes.length) mensajes.push({ tipo: 'ok', texto: 'Antes de cortar, corta la prueba de ajuste con el mismo tablero y la misma fresa.' });
+  if (!hayError && !mensajes.length) mensajes.push({ tipo: 'ok', texto: 'Pulsa una pieza para girarla 90°: las demás se recolocan. Antes de cortar, corta la prueba de ajuste.' });
   $('mensajes').innerHTML = mensajes.map((m) => `<li class="${m.tipo}">${m.texto}</li>`).join('');
 
   ultimo = { cfg, dibujo, prueba, piezas, plancha, error: hayError };
@@ -179,15 +188,18 @@ function pintar() {
   for (const e of d.entidades) {
     const c = CAPAS[e.capa];
     const discontinua = e.capa === 'final' ? ' stroke-dasharray="8 5"' : '';
-    s += `<path d="${camino(e)}" fill="${e.cerrada ? '#fff' : 'none'}" stroke="${c.color}" stroke-width="1.4" vector-effect="non-scaling-stroke"${discontinua}/>`;
+    const pz = e.pieza && !d.esPrueba ? ` class="pieza" data-pieza="${e.pieza}"` : '';
+    s += `<path${pz} d="${camino(e)}" fill="${e.cerrada ? '#fff' : 'none'}" stroke="${c.color}" stroke-width="1.4" vector-effect="non-scaling-stroke"${discontinua}/>`;
   }
   if (!d.esPrueba && !ultimo.cfg.grabar) {
     for (const c of d.cajas) {
       const tam = Math.min(c.w, c.h) / 5;
-      s += `<text x="${c.x + c.w / 2}" y="${c.y + c.h * 0.78}" font-size="${tam}" text-anchor="middle" dominant-baseline="middle" fill="#bbb" font-family="IBM Plex Mono, monospace">${c.nombre}</text>`;
+      const fija = c.nombre in girosFijados;
+      s += `<text x="${c.x + c.w / 2}" y="${c.y + c.h * 0.78}" font-size="${tam}" text-anchor="middle" dominant-baseline="middle" fill="${fija ? '#ff2e93' : '#bbb'}" font-family="IBM Plex Mono, monospace" pointer-events="none">${c.nombre}${fija ? ' ↻' : ''}</text>`;
     }
   }
   svg.innerHTML = `<defs><pattern id="rayado" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#f3eee2"/><line x1="0" y1="0" x2="0" y2="12" stroke="#d8d0bd" stroke-width="4"/></pattern></defs>` + s;
+  $('soltarGiros').hidden = d.esPrueba || !Object.keys(girosFijados).length;
   const usadas = Object.keys(CAPAS).filter((k) => d.entidades.some((e) => e.capa === k));
   $('leyenda').innerHTML = usadas.map((k) => `<span><i style="background:${CAPAS[k].color}"></i>${CAPAS[k].dxf}</span>`).join('');
 }
@@ -331,6 +343,24 @@ for (const b of document.querySelectorAll('.pestana-vista')) {
   });
 }
 
+// Nesting en directo: al pulsar una pieza se gira 90° y se queda así; las demás se recolocan.
+$('plano').addEventListener('click', (e) => {
+  const nombre = e.target.closest?.('[data-pieza]')?.dataset.pieza;
+  const caja = nombre && ultimo?.dibujo?.cajas.find((c) => c.nombre === nombre);
+  if (!caja) return;
+  girosFijados[nombre] = caja.girada ? 'no' : 'si';
+  calcular();
+  const ahora = ultimo?.dibujo?.cajas.find((c) => c.nombre === nombre);
+  if (!ahora || ahora.girada === caja.girada) {
+    // no cabe girada: se deja como estaba
+    delete girosFijados[nombre];
+    calcular();
+    $('mensajes').insertAdjacentHTML('afterbegin', `<li class="aviso">${nombre} no cabe girada en esta plancha.</li>`);
+  }
+});
+$('soltarGiros').addEventListener('click', () => { girosFijados = {}; calcular(); });
+$('veta').addEventListener('change', () => { girosFijados = {}; });
+
 $('material').addEventListener('change', () => {
   const m = MATERIALES.find((x) => x.id === $('material').value);
   if (m) f.elements.grosor.value = m.grosor;
@@ -338,6 +368,7 @@ $('material').addEventListener('change', () => {
 
 $('deCero').addEventListener('click', () => {
   f.reset();
+  girosFijados = {};
   $('material').value = MATERIAL_INICIAL;
   $('maquina').value = 'teccam';
   $('formato').value = 'auto';
