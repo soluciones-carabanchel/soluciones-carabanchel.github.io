@@ -516,9 +516,9 @@ function ponerCotas() {
   const frente = [0, -1, 0], lado = [1, 0, 0], arriba = [0, 0, 1];
   const mul = (v, s) => v.map((x) => x * s);
 
-  // Generales, como en un plano de taller: líneas negras finas, líneas de referencia,
+  // Generales, como en un plano de taller (en azul; los huecos, en rosa): líneas finas, líneas de referencia,
   // remate oblicuo y el texto apoyado en el plano. Ancho y fondo, en el suelo.
-  const gen = { color: '#111', referencias: true, remate: 'oblicua', plano: true, k, letra: grande * 0.03, texto: { color: '#111' } };
+  const gen = { color: '#0057ff', referencias: true, remate: 'oblicua', plano: true, k, letra: grande * 0.03, texto: { color: '#0057ff' } };
   const off = grande * 0.08;
   cota(g, [0, 0, 0], [0, 0, A], fmt(A), mul([-1, 0, 0], off), frente, gen);
   // en el suelo se tapan con el mueble, como el suelo mismo (1 mm por encima, sin parpadeo)
