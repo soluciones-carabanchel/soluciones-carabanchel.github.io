@@ -114,7 +114,11 @@
               <option value="ancho">Piezas a lo ancho de la plancha</option>
             </select></label>
             <small class="nota-campo">Para que la veta de la madera vaya a lo largo de las piezas, elige el sentido de la veta de la plancha.</small>
-            <label class="separado">Margen al borde <span class="unidad"><input type="number" name="margen" value="20" min="0" max="200" step="1" inputmode="decimal"></span></label>
+            <div class="campos dos separado">
+              <label>Margen al borde <span class="unidad"><input type="number" name="margen" value="20" min="0" max="200" step="1" inputmode="decimal"></span></label>
+              <label>Separación <span class="unidad"><input type="number" name="separacion" value="10" min="0" max="100" step="1" inputmode="decimal"></span></label>
+            </div>
+            <small class="nota-campo">Separación: hueco entre piezas. Tiene que ser mayor que la fresa para que pase entre dos piezas sin tocarlas.</small>
             <label class="check separado"><input type="checkbox" name="final" checked> Corte final para guardar el retal</label>
             <label class="check"><input type="checkbox" name="grabar"> Grabar el nombre de cada pieza</label>
           </fieldset>

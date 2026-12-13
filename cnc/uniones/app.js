@@ -60,6 +60,7 @@ function leer() {
     material: MATERIALES.find((m) => m.id === f.elements.material.value) ?? null,
     maquina: FRESADORAS[f.elements.maquina.value] ?? FRESADORAS.teccam,
     margen: Math.max(0, n('margen') || 0),
+    separacion: Math.max(0, n('separacion') || 0),
     veta: f.elements.veta.value,
     final: f.elements.final.checked, grabar: f.elements.grabar.checked,
   };
@@ -108,7 +109,8 @@ function calcular() {
   }[cfg.esquina];
   $('campoHacia').hidden = f.elements.esquina.value !== 'tbone';
 
-  const sep = cfg.fresa + 4; // la fresa tiene que pasar entre dos piezas sin tocarlas
+  const sep = cfg.separacion;
+  if (sep < cfg.fresa + 1) mensajes.push({ tipo: 'aviso', texto: `Separación de ${fmt(sep)} mm: con fresa de ${fmt(cfg.fresa)} mm la herramienta toca la pieza de al lado. Pon al menos ${fmt(cfg.fresa + 2)} mm.` });
   const hayError = mensajes.some((m) => m.tipo === 'error');
   let dibujo = null, plancha = null, piezas = [];
   if (!hayError) {
@@ -138,8 +140,8 @@ function calcular() {
   if (cfg.grosor > 0 && cfg.fresa > 0 && cfg.grosor >= cfg.fresa) {
     const [peine, tira] = piezasPrueba(cfg);
     const m = 10;
-    const colocadas = [{ pieza: peine, x: m, y: m, girada: false }, { pieza: tira, x: m, y: m + peine.h + sep, girada: false }];
-    prueba = construirDibujo({ ancho: peine.w + 2 * m, alto: peine.h + sep + tira.h + 2 * m }, colocadas);
+    const colocadas = [{ pieza: peine, x: m, y: m, girada: false }, { pieza: tira, x: m, y: m + peine.h + Math.max(sep, cfg.fresa + 4), girada: false }];
+    prueba = construirDibujo({ ancho: peine.w + 2 * m, alto: peine.h + Math.max(sep, cfg.fresa + 4) + tira.h + 2 * m }, colocadas);
     prueba.esPrueba = true;
   }
 
