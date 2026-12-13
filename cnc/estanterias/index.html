@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Estanterías · Soluciones Carabanchel</title>
+      <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <meta name="description" content="Estanterías de tablero para la fresadora CNC: elige el tipo, da las medidas y descarga los DXF por capas para Cut2D.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../estilos.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../../comun/vendor/three/three.module.js",
+        "three/addons/": "../../comun/vendor/three/addons/"
+      }
+    }
+  </script>
+  <style>
+    .portada { padding: 40px 0 8px; }
+    .portada p { font-size: 19px; max-width: 640px; margin: 0; }
+  </style>
+</head>
+<body>
+  <header class="cabecera">
+    <div class="izq">
+      <a class="marca" href="../../">Soluciones Carabanchel</a>
+      <h1 class="titulo-app">Estanterías</h1>
+    </div>
+    <nav><a href="../../">Herramientas</a></nav>
+  </header>
+
+  <main class="envoltorio">
+    <section class="portada">
+      <h2>Elige la estantería</h2>
+      <p>Muebles de tablero para la fresadora CNC del FabLab (Tec Cam). Todas comparten lo básico: medidas generales, holgura a cada lado con su prueba de ajuste, dog-bones o T-bones ya dibujados, las planchas con su precio y un DXF por plancha con las capas que usa el taller en Cut2D.</p>
+    </section>
+
+    <section class="herramientas" aria-label="Tipos de estantería">
+      <a class="ficha" href="mk/">
+        <div class="num"><span>01 · Baldas corridas</span><span>DXF · Cut2D</span></div>
+        <div class="caja3d" id="estanteriaMK"><svg viewBox="0 0 200 120" aria-hidden="true">
+          <g stroke="#000" stroke-width="2" stroke-linejoin="round">
+            <path d="M70 18 l20 -12 h50 l-20 12 z" fill="#ffffff"/>
+            <path d="M120 18 l20 -12 v96 l-20 12 z" fill="#ff2e93"/>
+            <path d="M70 18 h50 v96 h-50 z" fill="#ffffff"/>
+            <path d="M74 22 h42 v88 h-42 z" fill="#d6d6cf"/>
+            <path d="M74 44 h42 M74 66 h42 M74 88 h42" stroke-width="4"/>
+          </g>
+        </svg></div>
+        <h3>Estantería MK</h3>
+        <p>Estantería simple de baldas sin divisiones, con uniones de dedos en las esquinas, baldas con lengüetas pasantes, refuerzos traseros y rebaje para la trasera. Huecos iguales o a tu medida.</p>
+      </a>
+      <div class="ficha proxima">
+        <h3>Próximamente</h3>
+        <p>Más estanterías: con divisiones, con zócalo…</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="envoltorio pie">
+    Soluciones Carabanchel · Proyecto libre con licencia MIT ·
+    <a href="https://github.com/soluciones-carabanchel/soluciones-carabanchel.github.io">GitHub</a>
+  </footer>
+  <noscript><style>.caja3d svg { visibility: visible; }</style></noscript>
+  <script type="module" src="familia-estanterias.js"></script>
+</body>
+</html>

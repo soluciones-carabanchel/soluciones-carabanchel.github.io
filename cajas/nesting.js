@@ -10,13 +10,17 @@
 const EPS = 1e-6;
 const MAX_PERMUTAR = 7; // con más piezas, en vez de todos los órdenes se prueban unos cuantos
 
+// Una pieza puede fijar su orientación con pieza.giro: 'no' (tal cual), 'si' (girada 90°);
+// sin él, se prueba de las dos maneras. Sirve, p. ej., para seguir la veta de la madera.
+const giros = (p) => (p.giro === 'no' ? [false] : p.giro === 'si' ? [true] : [false, true]);
+
 const plancha = (W, H) => ({ libres: [{ x: 0, y: 0, w: W, h: H }], colocadas: [] });
 
 /** Intenta poner una pieza en una plancha. Devuelve true si cabe (y la deja colocada). */
 function meter(pl, it, regla) {
   let mejor = null;
   for (const f of pl.libres) {
-    for (const girada of [false, true]) {
+    for (const girada of giros(it.pieza)) {
       const w = girada ? it.h : it.w;
       const h = girada ? it.w : it.h;
       if (w > f.w + EPS || h > f.h + EPS) continue;
@@ -113,7 +117,7 @@ export function colocar(piezas, planchaAncho, planchaAlto, margen = 5, separacio
   const noCaben = [];
   for (const p of piezas) {
     const it = { pieza: p, w: p.w + separacion, h: p.h + separacion };
-    const entra = (it.w <= W + EPS && it.h <= H + EPS) || (it.h <= W + EPS && it.w <= H + EPS);
+    const entra = giros(p).some((g) => (g ? it.h : it.w) <= W + EPS && (g ? it.w : it.h) <= H + EPS);
     if (entra) items.push(it);
     else noCaben.push(p);
   }

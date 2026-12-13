@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Uniones para CNC · Soluciones Carabanchel</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Uniones de media madera para fresadora CNC con dog-bones o T-bones, pieza de prueba de ajuste y DXF por capas para Cut2D.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../estilos.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../../comun/vendor/three/three.module.js",
+        "three/addons/": "../../comun/vendor/three/addons/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="uniones.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="izq">
+      <a class="marca" href="../../">Soluciones Carabanchel</a>
+      <h1 class="titulo-app">Uniones para CNC</h1>
+    </div>
+    <nav><a href="../../">Herramientas</a><a href="#como-se-usa">Cómo se usa</a></nav>
+  </header>
+
+  <main>
+    <div class="marco-app">
+      <section class="zona entrada">
+        <div class="zona-cab"><span>1 · Parámetros</span><button type="button" class="cab-boton" id="deCero">Empezar de cero</button></div>
+        <form class="panel" id="f" autocomplete="off" aria-label="Parámetros">
+          <fieldset>
+            <legend>Unión</legend>
+            <div class="tipos-union" role="radiogroup" aria-label="Tipo de unión">
+              <label><input type="radio" name="union" value="cruz" checked>
+                <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M4 14h56v12H4z M26 4h12v32H26z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Media madera en cruz</label>
+              <label class="pronto" title="Próximamente"><input type="radio" name="union" value="t" disabled>
+                <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M4 6h56v10H4z M27 16h10v20H27z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Lengüeta pasante (T)<small>pronto</small></label>
+              <label class="pronto" title="Próximamente"><input type="radio" name="union" value="esquina" disabled>
+                <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M8 6h48v10H8z M8 16h10v20H8z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Esquina con dedos<small>pronto</small></label>
+              <label class="pronto" title="Próximamente"><input type="radio" name="union" value="cola" disabled>
+                <svg viewBox="0 0 64 40" aria-hidden="true"><path d="M6 20h18l-4 -10h24l-4 10h18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 30h52" stroke="currentColor" stroke-width="2"/></svg>Cola de milano plana<small>pronto</small></label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Rejilla</legend>
+            <div class="campos">
+              <label>Largo X <span class="unidad"><input type="number" name="largoX" value="400" min="20" step="1" inputmode="decimal"></span></label>
+              <label>Largo Y <span class="unidad"><input type="number" name="largoY" value="300" min="20" step="1" inputmode="decimal"></span></label>
+              <label>Alto <span class="unidad"><input type="number" name="alto" value="120" min="10" step="1" inputmode="decimal"></span></label>
+            </div>
+            <div class="campos dos separado">
+              <label>Tiras en X <span class="unidad" data-unidad="ud."><input type="number" name="nX" value="1" min="1" max="20" step="1" inputmode="numeric"></span></label>
+              <label>Tiras en Y <span class="unidad" data-unidad="ud."><input type="number" name="nY" value="1" min="1" max="20" step="1" inputmode="numeric"></span></label>
+            </div>
+            <small class="nota-campo">Con una tira en cada sentido es una cruz; con más, una rejilla (casillero, estantería, separador). Las ranuras se reparten a partes iguales y llegan a la mitad del alto.</small>
+          </fieldset>
+
+          <fieldset>
+            <legend>Material</legend>
+            <label><select name="material" id="material" aria-label="Material"></select></label>
+            <div class="campos dos separado">
+              <label>Grosor medido <span class="unidad"><input type="number" name="grosor" value="15" min="1" step="0.1" inputmode="decimal"></span></label>
+              <label>Holgura / lado <span class="unidad"><input type="number" name="holgura" value="0.25" min="-0.5" max="2" step="0.05" inputmode="decimal"></span></label>
+            </div>
+            <small class="nota-campo" id="notaGrosor"></small>
+          </fieldset>
+
+          <fieldset>
+            <legend>Fresa y esquinas</legend>
+            <label>Fresa plana <select name="fresa" aria-label="Diámetro de la fresa">
+              <option value="3">Ø 3 mm</option>
+              <option value="6" selected>Ø 6 mm (la habitual)</option>
+              <option value="8">Ø 8 mm</option>
+              <option value="12">Ø 12 mm</option>
+            </select></label>
+            <div class="esquinas separado" role="radiogroup" aria-label="Esquinas interiores">
+              <label><input type="radio" name="esquina" value="dog" checked>
+                <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 2v20a5 5 0 0 0 7 7h10a5 5 0 0 0 7-7V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Dog-bone</label>
+              <label><input type="radio" name="esquina" value="tbone">
+                <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 2v24a4 4 0 0 0 8 0h8a4 4 0 0 0 8 0V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>T-bone</label>
+              <label><input type="radio" name="esquina" value="nada">
+                <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 2v22a5 5 0 0 0 5 5h14a5 5 0 0 0 5-5V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Redondas</label>
+            </div>
+            <div class="esquinas hacia" id="campoHacia" role="radiogroup" aria-label="Hacia dónde vacía el T-bone" hidden>
+              <label><input type="radio" name="hacia" value="fondo" checked>
+                <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 2v24a4 4 0 0 0 8 0h8a4 4 0 0 0 8 0V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Hacia el fondo</label>
+              <label><input type="radio" name="hacia" value="lados">
+                <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M12 2v20a4 4 0 0 0 0 8h16a4 4 0 0 0 0-8V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Hacia los lados</label>
+            </div>
+            <small class="nota-campo" id="notaEsquina"></small>
+            <figure class="detalle-esquina separado">
+              <svg id="detalle" aria-label="Detalle de la esquina de una ranura"></svg>
+              <figcaption id="notaDetalle"></figcaption>
+            </figure>
+          </fieldset>
+
+          <fieldset>
+            <legend>Máquina</legend>
+            <select name="maquina" id="maquina" aria-label="Fresadora"></select>
+            <label class="separado" id="campoFormato">Plancha que se compra <select name="formato" id="formato" aria-label="Plancha que se compra"></select></label>
+            <div class="campos dos separado" id="campoPropia" hidden>
+              <label>Horizontal (X) <span class="unidad"><input type="number" name="planchaAncho" value="1220" min="50" step="1" inputmode="decimal"></span></label>
+              <label>Vertical (Y) <span class="unidad"><input type="number" name="planchaAlto" value="610" min="50" step="1" inputmode="decimal"></span></label>
+            </div>
+            <div class="campos dos separado">
+              <label>Margen al borde <span class="unidad"><input type="number" name="margen" value="20" min="0" max="200" step="1" inputmode="decimal"></span></label>
+              <label>Separación <span class="unidad"><input type="number" name="separacion" value="20" min="0" max="100" step="1" inputmode="decimal"></span></label>
+            </div>
+            <small class="nota-campo">Separación: hueco entre piezas. Tiene que ser mayor que la fresa para que pase entre dos piezas sin tocarlas.</small>
+            <label class="separado">Juntar piezas iguales de <span class="unidad" data-unidad="en"><input type="number" name="grupo" value="1" min="1" max="10" step="1" inputmode="numeric"></span></label>
+            <small class="nota-campo">Con 2 o más, las piezas iguales van pegadas: una pasada de la fresa por el centro del hueco («Corte en la linea») separa dos piezas, y las ranuras enfrentadas se vacían juntas.</small>
+            <label class="check separado"><input type="checkbox" name="final" checked> Corte final para guardar el retal</label>
+            <label class="check"><input type="checkbox" name="grabar"> Grabar el nombre de cada pieza</label>
+          </fieldset>
+        </form>
+        <div class="resumen" id="resumen"></div>
+      </section>
+
+      <section class="zona salida" aria-live="polite">
+        <div class="zona-cab"><span>2 · <button type="button" class="pestana-vista" data-vista="plancha" aria-pressed="true">Planchas</button> <button type="button" class="pestana-vista" data-vista="prueba" aria-pressed="false">Prueba de ajuste</button></span><span id="cabPlano"><span>lo que se descarga</span><button type="button" class="cab-boton" id="soltarGiros" hidden>Soltar giros</button></span></div>
+        <div class="visor">
+          <ul class="mensajes" id="mensajes"></ul>
+          <div class="lienzo"><div id="plano" class="planchas" aria-label="Plano de piezas"></div></div>
+          <div class="ventana3d" id="ventana3d">
+            <div class="zona-cab asa" title="Arrastra para mover"><span>3 · Montada en 3D</span>
+              <span class="botones-ventana">
+                <button class="boton secundario mini" type="button" id="minimizar3d" aria-expanded="true" aria-label="Minimizar la vista 3D">–</button>
+                <button class="boton secundario mini" type="button" id="ampliar3d" aria-expanded="false"><svg class="icono-ventana" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13L13 3M8.5 3H13V7.5M3 8.5V13H7.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg> Ampliar</button>
+              </span>
+            </div>
+            <div class="lienzo3d" id="vista3d">
+              <button class="abrir3d" type="button" id="abrir3d">Ver en 3D</button>
+            </div>
+            <div class="controles3d">
+              <label>Despiece <input type="range" id="despiece" min="0" max="1" step="0.01" value="0"></label>
+              <button class="boton secundario mini" type="button" id="encuadrar">Encuadrar</button>
+              <span>Arrastra para girar · rueda o pellizco para acercar</span>
+            </div>
+          </div>
+        </div>
+        <div class="barra-descargas">
+          <button class="boton" type="button" id="bajarDXF">↓ DXF para Cut2D</button>
+          <button class="boton secundario" type="button" id="bajarSVG">↓ SVG</button>
+          <div class="leyenda" id="leyenda"></div>
+        </div>
+      </section>
+    </div>
+
+    <div class="envoltorio" style="padding-top:24px">
+      <h2>Piezas</h2>
+      <table class="tabla" id="tabla"></table>
+      <details class="notas" id="como-se-usa" open>
+        <summary>Cómo usar el archivo en el FabLab</summary>
+        <ol>
+          <li><b>Mide el tablero</b> con el calibre en varios puntos y pon el grosor real. El contrachapado casi nunca mide lo que dice.</li>
+          <li><b>Corta primero la prueba de ajuste</b> (pestaña «Prueba de ajuste», mismo tablero y misma fresa). Prueba la tira en cada ranura (cada una lleva grabada su holgura a cada lado) y pon en «Holgura / lado» la que entra justa a mano. En el FabLab se parte de 0,25 mm.</li>
+          <li><b>Descarga el DXF</b> e impórtalo en Cut2D. Define el trabajo con el tamaño de la plancha: el origen del archivo es la esquina de abajo a la izquierda.</li>
+          <li>Cada capa es un tipo de trayectoria: <b>Pocket - pasante</b> (las ranuras, como cajeado que atraviesa el tablero), <b>Corte en la linea</b> (fresa centrada en la línea, si juntas piezas), <b>Corte Exterior</b> (perfil por fuera), <b>Final</b> (corte recto que separa el retal para guardarlo) y, si lo marcas, <b>Grabado</b>. Las esquinas ya vienen vaciadas: no hace falta añadir dog-bones en Cut2D. Corta en ese orden: primero los cajeados y las líneas, al final el exterior.</li>
+          <li>Usa en Cut2D <b>la misma fresa</b> que has puesto aquí. Con otra, los vaciados de las esquinas no encajan.</li>
+          <li>La máquina la pone en marcha siempre un maestro de taller.</li>
+        </ol>
+      </details>
+    </div>
+  </main>
+
+  <footer class="envoltorio pie">
+    Soluciones Carabanchel · Proyecto libre con licencia MIT ·
+    <a href="https://github.com/soluciones-carabanchel/soluciones-carabanchel.github.io">GitHub</a>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

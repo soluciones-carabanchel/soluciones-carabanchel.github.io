@@ -1,0 +1,35 @@
+/* Uniones para CNC: solo lo propio de esta app. Lo común está en estilos.css. */
+.lienzo .plancha-vista svg { width: 100%; height: auto; max-height: none; display: block; }
+
+.tipos-union { display: grid; grid-template-columns: 1fr 1fr; border: var(--raya); }
+.tipos-union label { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; font-size: 12px; text-align: center; cursor: pointer; }
+.tipos-union label:nth-child(odd) { border-right: var(--raya); }
+.tipos-union label:nth-child(n+3) { border-top: var(--raya); }
+.tipos-union input, .esquinas input { position: absolute; opacity: 0; pointer-events: none; }
+.tipos-union label:has(input:checked), .esquinas label:has(input:checked) { background: var(--acento); }
+.tipos-union label:has(input:focus-visible), .esquinas label:has(input:focus-visible) { outline: 3px solid var(--acento); outline-offset: -3px; }
+.tipos-union svg { width: 64px; height: 40px; }
+.tipos-union .pronto { color: var(--suave); cursor: not-allowed; }
+.tipos-union .pronto small { position: absolute; top: 4px; right: 6px; font: 600 10px var(--mono); text-transform: uppercase; }
+
+.esquinas { display: grid; grid-template-columns: repeat(3, 1fr); border: var(--raya); }
+.esquinas label { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 12px; cursor: pointer; }
+.esquinas label + label { border-left: var(--raya); }
+.esquinas svg { width: 40px; height: 34px; }
+.esquinas.hacia { grid-template-columns: 1fr 1fr; border-top: 0; }
+
+.pestana-vista { border: 0; background: none; padding: 0 2px; font: inherit; text-transform: inherit; cursor: pointer; color: var(--suave); }
+.pestana-vista[aria-pressed="true"] { color: var(--tinta); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+#plano .pieza { cursor: pointer; }
+#plano .pieza:hover { fill: #ffd6ea; }
+#cabPlano:has(#soltarGiros:not([hidden])) > span { display: none; }
+.pestana-vista:hover { color: var(--tinta); }
+
+.detalle-esquina { margin: 0; border: var(--raya); }
+.detalle-esquina svg { width: 100%; height: 150px; display: block; background: #fff; }
+.detalle-esquina figcaption { padding: 4px 8px; border-top: var(--raya); font-size: 12px; color: var(--suave); }
+
+/* Planchas: pegadas a la izquierda, a la misma escala; si no caben a lo ancho, siguen debajo */
+#plano.planchas { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-start; }
+.plancha-vista { margin: 0; }
+.plancha-vista figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font: 600 12px var(--mono); text-transform: uppercase; color: var(--suave); padding-bottom: 6px; }
