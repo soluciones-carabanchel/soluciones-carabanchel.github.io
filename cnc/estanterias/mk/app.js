@@ -467,7 +467,7 @@ function cota(g, a, b, texto, fuera, n, est) {
   const medio = A.clone().add(B).multiplyScalar(0.5);
   if (est.plano) {
     // el texto, encima de la línea (hacia fuera), leyéndose de abajo arriba o de izquierda a derecha
-    const u = Math.abs(d.z) > 0.9 ? new THREE.Vector3(0, 0, 1) : d.x < -0.1 || d.y < -0.1 ? d.clone().negate() : d;
+    const u = est.u ? V(est.u) : Math.abs(d.z) > 0.9 ? new THREE.Vector3(0, 0, 1) : d.x < -0.1 || d.y < -0.1 ? d.clone().negate() : d;
     const c = medio.clone().addScaledVector(f, est.letra * 0.62);
     textoPlano(g, texto, c, est.letra, u, n, est.texto, !est.suelo);
   } else {
@@ -480,7 +480,7 @@ function cota(g, a, b, texto, fuera, n, est) {
  * línea vertical rosa con topes que se corta para dejar sitio al texto, que va de abajo arriba.
  * Se tapa con el resto del mueble como si estuviera pintada en la madera.
  */
-function cotaHueco(g, x0, y, z0, z1, texto, letra, k) {
+function cotaHueco(g, x0, y, z0, z1, texto, letra, k, nx = 1) {
   const { tex, aspecto } = lienzoTexto(texto, { color: '#ff2e93', peso: 600 });
   const largoTexto = letra * aspecto;
   const zm = (z0 + z1) / 2;
@@ -494,10 +494,53 @@ function cotaHueco(g, x0, y, z0, z1, texto, letra, k) {
   if ((z1 - z0) < largoTexto + letra) return; // no cabe el texto: solo la línea
   const m = new THREE.Mesh(new THREE.PlaneGeometry(largoTexto, letra),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }));
-  // lee de abajo arriba, con la cabeza del texto hacia el frente
-  m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0)));
+  // lee de abajo arriba, de cara al interior del hueco (nx: +1 lateral izquierdo, −1 derecho)
+  m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -nx, 0), new THREE.Vector3(nx, 0, 0)));
   m.position.copy(P(y, zm));
   g.add(m);
+}
+
+/**
+ * Desde dónde se mira: a qué lado del mueble está la cámara (sx, sy). Ancho, fondo y huecos
+ * cambian de sitio cuando cambia; el alto se recoloca a cada movimiento (orientarAlto).
+ */
+let ultimaVista = '';
+let cotaAlto = null;
+function vistaCotas() {
+  const { alto: A, ancho: W, fondo: F } = ultimo.cfg;
+  const cam = visor.camara;
+  cam.updateMatrixWorld(); // al orbitar, la matriz aún no se ha puesto al día
+  const sx = cam.position.x > W / 2, sy = cam.position.y > F / 2;
+  // sentido de lectura de las cotas del suelo: que la cabeza del texto (Z × u) apunte hacia
+  // arriba en pantalla, o hacia la izquierda si la línea se ve casi vertical (se lee de abajo arriba)
+  const sentido = (base, cabeza) => {
+    const p = new THREE.Vector3(...base).project(cam);
+    const q = new THREE.Vector3(base[0] + cabeza[0] * 100, base[1] + cabeza[1] * 100, base[2]).project(cam);
+    const dx = (q.x - p.x) * cam.aspect, dy = q.y - p.y; // en proporción de píxeles
+    return dy - 0.5 * dx >= 0 ? 1 : -1;
+  };
+  const yA = sy ? F : 0, xF = sx ? W : 0;
+  const uA = sentido([W / 2, yA, 0], [0, 1, 0]), uF = sentido([xF, F / 2, 0], [-1, 0, 0]);
+  return { sx, sy, uA, uF, clave: `${+sx}${+sy}${uA}${uF}` };
+}
+
+/**
+ * El alto, siempre en la arista vertical que queda más a la izquierda en pantalla, por
+ * fuera del mueble y de cara a la cámara (gira solo alrededor de Z, así sigue vertical).
+ */
+function orientarAlto() {
+  if (!cotaAlto || !ultimo) return;
+  const { alto: A, ancho: W, fondo: F } = ultimo.cfg;
+  const cam = visor.camara;
+  cam.updateMatrixWorld(); // al orbitar, la matriz aún no se ha puesto al día
+  let esquina = [0, 0], minX = Infinity;
+  for (const c of [[0, 0], [W, 0], [W, F], [0, F]]) {
+    const x = new THREE.Vector3(c[0], c[1], A / 2).project(cam).x;
+    if (x < minX) { minX = x; esquina = c; }
+  }
+  const hacia = new THREE.Vector2(cam.position.x - esquina[0], cam.position.y - esquina[1]).normalize();
+  cotaAlto.position.set(esquina[0], esquina[1], 0);
+  cotaAlto.rotation.set(0, 0, Math.atan2(hacia.x, -hacia.y));
 }
 
 function ponerCotas() {
@@ -513,23 +556,35 @@ function ponerCotas() {
   const k = grande * 0.008;
   const g = new THREE.Group();
   const hs = huecos(ultimo.cfg);
-  const frente = [0, -1, 0], lado = [1, 0, 0], arriba = [0, 0, 1];
+  const arriba = [0, 0, 1];
   const mul = (v, s) => v.map((x) => x * s);
+  const vista = vistaCotas();
+  ultimaVista = vista.clave;
+  const { sx, sy, uA, uF } = vista;
 
-  // Generales, como en un plano de taller (en azul; los huecos, en rosa): líneas finas, líneas de referencia,
-  // remate oblicuo y el texto apoyado en el plano. Ancho y fondo, en el suelo.
+  // Generales, como en un plano de taller (en azul; los huecos, en rosa): líneas finas,
+  // líneas de referencia, remate oblicuo y el texto apoyado en el plano. Ancho y fondo, en
+  // el suelo. Al orbitar, cada cota pasa a la arista que mejor se ve y el texto se gira para
+  // leerse siempre de frente.
   const gen = { color: '#0057ff', referencias: true, remate: 'oblicua', plano: true, k, letra: grande * 0.03, texto: { color: '#0057ff' } };
   const off = grande * 0.08;
-  cota(g, [0, 0, 0], [0, 0, A], fmt(A), mul([-1, 0, 0], off), frente, gen);
+  // alto: se dibuja una vez mirando desde −Y y se gira con la cámara (orientarAlto)
+  cotaAlto = new THREE.Group();
+  cota(cotaAlto, [0, 0, 0], [0, 0, A], fmt(A), mul([-1, 0, 0], off), [0, -1, 0], gen);
+  g.add(cotaAlto);
+  orientarAlto();
   // en el suelo se tapan con el mueble, como el suelo mismo (1 mm por encima, sin parpadeo)
   const suelo = { ...gen, suelo: true };
-  cota(g, [0, 0, 1], [W, 0, 1], fmt(W), mul(frente, off), arriba, suelo);
-  cota(g, [W, 0, 1], [W, F, 1], fmt(F), mul(lado, off), arriba, suelo);
-  // Huecos: dibujados en la cara de dentro del lateral izquierdo, cerca del frente, como
+  const yA = sy ? F : 0, xF = sx ? W : 0;
+  cota(g, [0, yA, 1], [W, yA, 1], fmt(W), mul([0, sy ? 1 : -1, 0], off), arriba, { ...suelo, u: [uA, 0, 0] });
+  cota(g, [xF, 0, 1], [xF, F, 1], fmt(F), mul([sx ? 1 : -1, 0, 0], off), arriba, { ...suelo, u: [0, uF, 0] });
+  // Huecos: dibujados en la cara de dentro del lateral que se ve, cerca del frente, como
   // una medida escrita en la pared de cada hueco.
   const yL = ultimo.cfg.rebajeFrontal + grande * 0.03;
+  const xL = sx ? e + 1.5 : W - e - 1.5;
   let z = e;
-  for (const h of hs) { cotaHueco(g, e + 1.5, yL, z, z + h, fmt(h), grande * 0.028, k); z += h + e; }
+  // desde detrás, la trasera los tapa: no se dibujan
+  if (!sy) for (const h of hs) { cotaHueco(g, xL, yL, z, z + h, fmt(h), grande * 0.028, k, sx ? 1 : -1); z += h + e; }
   cotas = g;
   cotas.visible = Number($('despiece').value) === 0;
   visor.escena.add(cotas);
@@ -548,6 +603,11 @@ function abrir3D() {
       console.error(e);
       return;
     }
+    // las cotas buscan la arista que mejor se ve al orbitar
+    visor.controles?.addEventListener('change', () => {
+      if (!cotas || !ultimo || ultimo.error) return;
+      if (vistaCotas().clave !== ultimaVista) ponerCotas(); else orientarAlto();
+    });
     mostrar3D({ encuadrar: true });
   })();
   return cargando;
