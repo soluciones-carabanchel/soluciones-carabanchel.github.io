@@ -80,7 +80,6 @@ function leer() {
     margen: Math.max(0, n('margen') || 0),
     separacion: Math.max(0, n('separacion') || 0),
     grupo: Math.max(1, Math.min(10, Math.round(n('grupo')) || 1)),
-    veta: f.elements.veta.value,
     final: f.elements.final.checked, grabar: f.elements.grabar.checked,
   };
 }
@@ -135,9 +134,8 @@ function calcular() {
   const hayError = mensajes.some((m) => m.tipo === 'error');
   let dibujo = null, plancha = null, piezas = [];
   if (!hayError) {
-    const giro = { auto: undefined, vertical: 'si', horizontal: 'no' }[cfg.veta]; // las piezas nacen tumbadas (largo en X)
     piezas = piezasCruz(cfg);
-    const bloques = bloquesCNC(piezas, cfg).map((b) => ({ ...b, giro: girosFijados[b.nombre] ?? giro }));
+    const bloques = bloquesCNC(piezas, cfg).map((b) => ({ ...b, giro: girosFijados[b.nombre] }));
     const r = elegirPlancha(cfg, bloques, sep);
     plancha = r.plancha;
     if (plancha?.libre && !cabeEnCama(plancha.ancho, plancha.alto, cfg.maquina)) {
@@ -194,16 +192,6 @@ function pintar() {
   svg.setAttribute('viewBox', `${-m} ${-m} ${d.ancho + 2 * m} ${d.alto + 2 * m}`);
   const camino = (e) => e.pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join('') + (e.cerrada ? 'Z' : '');
   let s = `<rect x="0" y="0" width="${d.ancho}" height="${d.alto}" fill="${d.esPrueba ? '#fff' : '#f3eee2'}" stroke="#999" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
-  if (!d.esPrueba && ultimo.cfg.veta !== 'auto') {
-    // vetas de la plancha en el sentido elegido
-    const vert = ultimo.cfg.veta === 'vertical';
-    const n = Math.round((vert ? d.ancho : d.alto) / 25);
-    for (let i = 1; i < n; i++) {
-      const k = (i * (vert ? d.ancho : d.alto)) / n, ond = 6 * Math.sin(i * 1.7);
-      s += vert ? `<path d="M${k},0 Q${k + ond},${d.alto / 2} ${k},${d.alto}" fill="none" stroke="#e2d6bb" stroke-width="1" vector-effect="non-scaling-stroke"/>`
-        : `<path d="M0,${k} Q${d.ancho / 2},${k + ond} ${d.ancho},${k}" fill="none" stroke="#e2d6bb" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
-    }
-  }
   if (d.retal) {
     const { x: rx, y: ry } = d.retal;
     s += `<rect x="${rx}" y="${ry}" width="${d.retal.ancho}" height="${d.retal.alto}" fill="url(#rayado)"/>`;
@@ -389,7 +377,6 @@ $('plano').addEventListener('click', (e) => {
   }
 });
 $('soltarGiros').addEventListener('click', () => { girosFijados = {}; calcular(); });
-$('veta').addEventListener('change', () => { girosFijados = {}; });
 
 $('material').addEventListener('change', () => {
   const m = MATERIALES.find((x) => x.id === $('material').value);
