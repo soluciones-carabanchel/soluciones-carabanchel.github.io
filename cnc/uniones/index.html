@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Uniones para CNC · Soluciones Carabanchel</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <meta name="robots" content="noindex">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../estilos.css">
+  <style>
+    /* Boceto: solo lo propio de esta app */
+    .lienzo svg { width: 100%; height: auto; display: block; }
+    .detalle-esquina svg { width: 100%; height: auto; display: block; background: #fff; }
+    .tipos-union { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: var(--raya); }
+    .tipos-union label { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; font-size: 12px; text-align: center; cursor: pointer; }
+    .tipos-union label:nth-child(odd) { border-right: var(--raya); }
+    .tipos-union label:nth-child(n+3) { border-top: var(--raya); }
+    .tipos-union input { position: absolute; opacity: 0; }
+    .tipos-union label:has(input:checked) { background: var(--acento); }
+    .tipos-union svg { width: 64px; height: 40px; }
+    .esquinas { display: grid; grid-template-columns: repeat(3, 1fr); border: var(--raya); }
+    .esquinas label { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 12px; cursor: pointer; }
+    .esquinas label + label { border-left: var(--raya); }
+    .esquinas input { position: absolute; opacity: 0; }
+    .esquinas label:has(input:checked) { background: var(--acento); }
+    .esquinas svg { width: 40px; height: 34px; }
+    .rotulo-plano { font: 600 11px var(--mono); text-transform: uppercase; margin: 0 0 -6px; }
+  </style>
+</head>
+<body>
+  <header class="cabecera">
+    <div class="izq">
+      <a class="marca" href="../../">Soluciones Carabanchel</a>
+      <h1 class="titulo-app">Uniones para CNC</h1>
+    </div>
+    <nav><a href="../../">Herramientas</a><a href="#como-se-usa">Cómo se usa</a></nav>
+  </header>
+
+  <main>
+    <div class="marco-app">
+      <section class="zona entrada">
+        <div class="zona-cab"><span>1 · Parámetros</span><button type="button" class="cab-boton">Empezar de cero</button></div>
+        <form class="panel" id="f" autocomplete="off">
+          <fieldset>
+            <legend>Unión</legend>
+            <div class="tipos-union">
+              <label><input type="radio" name="union" value="cruz" checked>
+                <svg viewBox="0 0 64 40"><path d="M4 14h56v12H4z M26 4h12v32H26z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Media madera en cruz</label>
+              <label><input type="radio" name="union" value="t">
+                <svg viewBox="0 0 64 40"><path d="M4 6h56v10H4z M27 16h10v20H27z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Lengüeta pasante (T)</label>
+              <label><input type="radio" name="union" value="esquina">
+                <svg viewBox="0 0 64 40"><path d="M8 6h48v10H8z M8 16h10v20H8z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Esquina con dedos</label>
+              <label><input type="radio" name="union" value="cola">
+                <svg viewBox="0 0 64 40"><path d="M6 20h18l-4 -10h24l-4 10h18" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 30h52" stroke="currentColor" stroke-width="2"/></svg>Cola de milano plana</label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Material</legend>
+            <label><select aria-label="Material">
+              <option>Contrachapado de abedul 15 mm</option>
+              <option>Contrachapado de chopo 15 mm</option>
+              <option>Contrachapado de chopo 18 mm</option>
+              <option>MDF 16 mm</option>
+            </select></label>
+            <div class="campos dos separado">
+              <label>Grosor medido <span class="unidad"><input type="number" name="grosor" value="15.2" step="0.1" inputmode="decimal"></span></label>
+              <label>Holgura <span class="unidad"><input type="number" name="holgura" value="0.2" step="0.05" inputmode="decimal"></span></label>
+            </div>
+            <small class="nota-campo">Mide el tablero con el calibre: el contrachapado casi nunca tiene el grosor nominal. La holgura se suma al ancho de cada ranura.</small>
+          </fieldset>
+          <fieldset>
+            <legend>Fresa y esquinas</legend>
+            <label>Diámetro de la fresa <span class="unidad"><input type="number" name="fresa" value="6" step="0.5" inputmode="decimal" list="fresas"></span></label>
+            <datalist id="fresas"><option value="3"><option value="4"><option value="6"><option value="8"></datalist>
+            <div class="esquinas separado" role="radiogroup" aria-label="Esquinas interiores">
+              <label><input type="radio" name="esquina" value="dog" checked>
+                <svg viewBox="0 0 40 34"><path d="M8 2v20a5 5 0 0 0 7 7h10a5 5 0 0 0 7-7V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Dog-bone</label>
+              <label><input type="radio" name="esquina" value="tbone">
+                <svg viewBox="0 0 40 34"><path d="M8 2v24a4 4 0 0 0 8 0h8a4 4 0 0 0 8 0V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>T-bone</label>
+              <label><input type="radio" name="esquina" value="nada">
+                <svg viewBox="0 0 40 34"><path d="M8 2v22a5 5 0 0 0 5 5h14a5 5 0 0 0 5-5V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Redondas</label>
+            </div>
+            <small class="nota-campo" id="notaEsquina"></small>
+          </fieldset>
+          <fieldset>
+            <legend>Piezas</legend>
+            <div class="campos dos">
+              <label>Largo <span class="unidad"><input type="number" name="largo" value="300" inputmode="decimal"></span></label>
+              <label>Ancho <span class="unidad"><input type="number" name="ancho" value="120" inputmode="decimal"></span></label>
+            </div>
+            <label class="check separado"><input type="checkbox" name="prueba" checked> Añadir pieza de prueba de ajuste</label>
+          </fieldset>
+        </form>
+        <div class="resumen">
+          <div class="dato"><span>Ranura</span><b id="dRanura">15,4 mm</b></div>
+          <div class="dato"><span>Profundidad</span><b id="dProf">60 mm</b></div>
+          <div class="dato"><span>Piezas</span><b>2 + prueba</b></div>
+        </div>
+      </section>
+
+      <section class="zona salida">
+        <div class="zona-cab"><span>2 · Plano</span><span>lo que se descarga</span></div>
+        <div class="visor">
+          <ul class="mensajes" id="mensajes"></ul>
+          <div class="lienzo"><svg id="plano" aria-label="Plano de piezas"></svg></div>
+          <div class="panel-flotante detalle-esquina" style="right: 24px; top: 300px; width: 250px;">
+            <div class="panel-flotante-cab"><span>Detalle de esquina</span><button type="button" class="cerrar" aria-label="Cerrar">×</button></div>
+            <svg id="detalle"></svg>
+            <small id="notaDetalle"></small>
+          </div>
+        </div>
+        <div class="barra-descargas">
+          <button class="boton secundario" type="button">↓ SVG</button>
+          <button class="boton secundario" type="button">↓ DXF</button>
+          <div class="leyenda">
+            <span><i class="capa-grabado"></i>Grabado</span>
+            <span><i class="capa-corte-int"></i>Perfil interior</span>
+            <span><i class="capa-corte-ext"></i>Perfil exterior</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+  const f = document.getElementById('f');
+  const n = (k) => parseFloat(f.elements[k].value) || 0;
+  const fmt = (x) => (Math.round(x * 100) / 100).toString().replace('.', ',');
+
+  // Ranura abierta desde el borde superior (y = 0) de una pieza, entre x0 y x0 + w, hasta la profundidad d.
+  // Devuelve el tramo de contorno que la recorre, con el tipo de esquina elegido.
+  function ranura(x0, w, d, r, esquina) {
+    const s = Math.SQRT2;
+    if (esquina === 'dog') {
+      return `L${x0},0 L${x0},${d - s * r} A${r},${r} 0 0 0 ${x0 + s * r},${d} L${x0 + w - s * r},${d} A${r},${r} 0 0 0 ${x0 + w},${d - s * r} L${x0 + w},0`;
+    }
+    if (esquina === 'tbone') {
+      return `L${x0},0 L${x0},${d} A${r},${r} 0 0 0 ${x0 + 2 * r},${d} L${x0 + w - 2 * r},${d} A${r},${r} 0 0 0 ${x0 + w},${d} L${x0 + w},0`;
+    }
+    return `L${x0},0 L${x0},${d - r} A${r},${r} 0 0 0 ${x0 + r},${d} L${x0 + w - r},${d} A${r},${r} 0 0 0 ${x0 + w},${d - r} L${x0 + w},0`;
+  }
+
+  // Pieza rectangular L × A con ranuras abiertas por arriba en las posiciones xs (centros).
+  function pieza(L, A, xs, w, d, r, esquina) {
+    let p = 'M0,0 ';
+    for (const xc of xs) p += ranura(xc - w / 2, w, d, r, esquina) + ' ';
+    return p + `L${L},0 L${L},${A} L0,${A} Z`;
+  }
+
+  function texto(x, y, t, tam = 6) {
+    return `<text x="${x}" y="${y}" font-size="${tam}" font-family="IBM Plex Mono, monospace" text-anchor="middle" fill="none" stroke="#ff0000" stroke-width="0.25">${t}</text>`;
+  }
+
+  function dibujar() {
+    const t = n('grosor'), h = n('holgura'), D = n('fresa'), r = D / 2;
+    const L = n('largo'), A = n('ancho');
+    const esquina = f.elements.esquina.value;
+    const w = t + h, d = A / 2;
+    document.getElementById('dRanura').textContent = fmt(w) + ' mm';
+    document.getElementById('dProf').textContent = fmt(d) + ' mm';
+    const notas = {
+      dog: 'Vacía en diagonal: la esquina queda viva y la otra pieza entra hasta el fondo. Se ve poco desde fuera.',
+      tbone: 'Vacía hacia el fondo de la ranura: no asoma por los lados, ideal cuando la unión queda a la vista.',
+      nada: 'La fresa deja las esquinas redondas (radio ' + fmt(r) + ' mm): la otra pieza no entrará hasta el fondo.'
+    };
+    document.getElementById('notaEsquina').textContent = notas[esquina];
+
+    const sep = 12;
+    const verde = 'fill="none" stroke="#00ff00" stroke-width="0.6"';
+    let g = '';
+    // Pieza A: ranura desde arriba. Pieza B: igual (se monta girada 180°).
+    g += `<path d="${pieza(L, A, [L / 2], w, d, r, esquina)}" ${verde}/>`;
+    g += texto(L / 4, A * 0.7, 'A01', 10);
+    const yB = A + sep;
+    g += `<g transform="translate(0 ${yB})"><path d="${pieza(L, A, [L / 2], w, d, r, esquina)}" ${verde}/>${texto(L / 4, A * 0.7, 'A02', 10)}</g>`;
+
+    // Pieza de prueba: peine con 5 holguras.
+    let alto = 2 * A + sep;
+    if (f.elements.prueba.checked) {
+      const hs = [0, 0.1, 0.2, 0.3, 0.4];
+      const paso = t + 22, Lp = paso * hs.length + 10, Ap = 50, dp = 25;
+      const x0 = L + 24;
+      let p = 'M0,0 ';
+      hs.forEach((hh, i) => { p += ranura(10 + i * paso, t + hh, dp, r, esquina) + ' '; });
+      p += `L${Lp},0 L${Lp},${Ap} L0,${Ap} Z`;
+      let lbl = hs.map((hh, i) => texto(10 + i * paso + (t + hh) / 2, Ap - 9, '+' + fmt(hh), 5)).join('');
+      g += `<g transform="translate(${x0} 0)"><path d="${p}" ${verde}/>${lbl}${texto(Lp / 2, Ap + 12, 'PRUEBA DE AJUSTE', 5)}</g>`;
+      // Lengüeta de prueba: tira del mismo tablero.
+      g += `<g transform="translate(${x0} ${Ap + 24})"><path d="M0,0 L60,0 L60,40 L0,40 Z" ${verde}/>${texto(30, 24, 'TIRA', 6)}</g>`;
+      var ancho = x0 + Lp + 4;
+    } else var ancho = L + 4;
+
+    const pl = document.getElementById('plano');
+    pl.setAttribute('viewBox', `-4 -4 ${ancho + 4} ${alto + 8}`);
+    pl.innerHTML = g;
+
+    // Detalle de la esquina izquierda de la ranura, ampliado.
+    const z = 6, cx = 0, cy = d;
+    const vb = 9;
+    let det = `<g transform="translate(${vb} ${vb}) scale(1)">`;
+    det += `<rect x="${-vb}" y="${-vb}" width="${2 * vb}" height="${2 * vb}" fill="#fff"/>`;
+    // pieza: material a la izquierda y abajo de la esquina
+    const k = Math.SQRT2 * r;
+    const tramo = esquina === 'dog' ? `L0,${6 - k} A${r},${r} 0 0 0 ${k},6`
+      : esquina === 'tbone' ? `L0,6 A${r},${r} 0 0 0 ${2 * r},6`
+      : `L0,${6 - r} A${r},${r} 0 0 0 ${r},6`;
+    det += `<g transform="translate(-6 -6)"><path d="M-20,-20 L0,-20 ${tramo} L20,6 L20,40 L-20,40 Z" fill="#ead9b0" stroke="#00c000" stroke-width="0.3"/>`;
+    // fresa en la esquina
+    let fc;
+    if (esquina === 'dog') fc = [r / Math.SQRT2, 6 - r / Math.SQRT2];
+    else if (esquina === 'tbone') fc = [r, 6];
+    else fc = [r, 6 - r];
+    det += `<circle cx="${fc[0]}" cy="${fc[1]}" r="${r}" fill="rgba(255,46,147,.25)" stroke="#ff2e93" stroke-width="0.2" stroke-dasharray="0.8 0.5"/>`;
+    det += `<circle cx="${fc[0]}" cy="${fc[1]}" r="0.35" fill="#ff2e93"/>`;
+    // esquina teórica
+    det += `<path d="M0,-20 L0,6 L20,6" fill="none" stroke="#000" stroke-width="0.15" stroke-dasharray="0.5 0.4"/>`;
+    det += `</g></g>`;
+    const dt = document.getElementById('detalle');
+    dt.setAttribute('viewBox', `0 0 ${2 * vb} ${2 * vb}`);
+    dt.innerHTML = det;
+    document.getElementById('notaDetalle').textContent = `Fresa Ø${fmt(D)} mm (rosa) · línea de puntos: esquina que necesita la otra pieza.`;
+
+    const m = [];
+    if (esquina === 'nada') m.push(['aviso', 'Sin dog-bones las piezas no encajarán hasta el fondo: quedará un hueco de ' + fmt(r) + ' mm.']);
+    if (w < D) m.push(['error', 'La ranura (' + fmt(w) + ' mm) es más estrecha que la fresa: no cabe.']);
+    m.push(['ok', 'Corta primero la pieza de prueba y elige la holgura que entra justa a mano.']);
+    document.getElementById('mensajes').innerHTML = m.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
+  }
+  f.addEventListener('input', dibujar);
+  dibujar();
+  </script>
+</body>
+</html>
