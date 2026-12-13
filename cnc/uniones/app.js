@@ -1,0 +1,281 @@
+// Uniones para CNC: interfaz. La geometría está en geometria.js y la exportación en exportar.js.
+import { MATERIALES, FRESADORAS, materialesCNC, formatosPara, euros, notaGrosor } from '../../comun/materiales.js';
+import { prepararUnidades } from '../../comun/unidades.js';
+import { colocar } from '../../cajas/nesting.js';
+import { piezasCruz, piezasPrueba, validar, HOLGURAS_PRUEBA } from './geometria.js';
+import { CAPAS, construirDibujo, corteFinal, aSVG, aDXF } from './exportar.js';
+
+const $ = (id) => document.getElementById(id);
+const f = $('f');
+const fmt = (x) => (Math.round(x * 100) / 100).toLocaleString('es-ES');
+const MATERIAL_INICIAL = 'chopo15';
+let vista = 'plancha';
+let ultimo = null; // { dibujo, prueba, nombre }
+
+// --- Desplegables ---------------------------------------------------------------
+
+function rellenarMateriales() {
+  const grupos = {};
+  for (const m of materialesCNC()) (grupos[m.tipo] ??= []).push(m);
+  $('material').innerHTML = '<option value="propio">Retal o material propio (sin coste)</option>' +
+    Object.entries(grupos).map(([tipo, ms]) => `<optgroup label="${tipo}">` +
+      ms.map((m) => `<option value="${m.id}">${m.nombre}</option>`).join('') + '</optgroup>').join('');
+  $('material').value = MATERIAL_INICIAL;
+}
+
+function rellenarMaquinas() {
+  $('maquina').innerHTML = Object.entries(FRESADORAS).map(([id, q]) =>
+    `<option value="${id}"${q.activa ? '' : ' disabled'}>${q.nombre} · ${q.cama.ancho} × ${q.cama.alto} mm${q.activa ? '' : ' (aún parada)'}</option>`).join('');
+  $('maquina').value = 'teccam';
+}
+
+function rellenarFormatos(material, maquina) {
+  const sel = $('formato');
+  const formatos = material ? formatosPara(material, maquina) : [];
+  const clave = `${material?.id}|${maquina.nombre}`;
+  if (sel.dataset.clave !== clave) {
+    sel.dataset.clave = clave;
+    const antes = sel.value;
+    sel.innerHTML = '<option value="auto">La más barata en la que cabe</option>' +
+      formatos.map((fo, i) => `<option value="${i}">${fo.ancho} × ${fo.alto} mm · ${euros(fo.precio)}</option>`).join('');
+    sel.value = [...sel.options].some((o) => o.value === antes) ? antes : 'auto';
+  }
+  return formatos;
+}
+
+// --- Cálculo ----------------------------------------------------------------------
+
+function leer() {
+  const n = (k) => parseFloat(f.elements[k].value);
+  const ent = (k) => Math.max(1, Math.min(20, Math.round(n(k)) || 1));
+  return {
+    largoX: n('largoX'), largoY: n('largoY'), alto: n('alto'), nX: ent('nX'), nY: ent('nY'),
+    grosor: n('grosor'), holgura: n('holgura') || 0, fresa: n('fresa'),
+    esquina: f.elements.esquina.value,
+    material: MATERIALES.find((m) => m.id === f.elements.material.value) ?? null,
+    maquina: FRESADORAS[f.elements.maquina.value] ?? FRESADORAS.teccam,
+    margen: Math.max(0, n('margen') || 0),
+    final: f.elements.final.checked, grabar: f.elements.grabar.checked,
+  };
+}
+
+/** Coloca las piezas en la plancha elegida o, en automático, en la más barata en la que caben. */
+function elegirPlancha(cfg, piezas, sep) {
+  const material = cfg.material;
+  $('campoFormato').hidden = !material;
+  $('campoPropia').hidden = !!material;
+  if (!material) {
+    const plancha = { ancho: parseFloat(f.elements.planchaAncho.value) || 0, alto: parseFloat(f.elements.planchaAlto.value) || 0, precio: null };
+    return { plancha, res: colocar(piezas, plancha.ancho, plancha.alto, cfg.margen, sep) };
+  }
+  const formatos = rellenarFormatos(material, cfg.maquina);
+  if (!formatos.length) return { plancha: null, res: null };
+  const elegido = $('formato').value;
+  if (elegido !== 'auto') {
+    const plancha = formatos[+elegido];
+    return { plancha, res: colocar(piezas, plancha.ancho, plancha.alto, cfg.margen, sep) };
+  }
+  const porPrecio = [...formatos].sort((a, b) => a.precio - b.precio);
+  for (const plancha of porPrecio) {
+    const res = colocar(piezas, plancha.ancho, plancha.alto, cfg.margen, sep);
+    if (res.cabe) return { plancha, res };
+  }
+  const plancha = porPrecio.at(-1);
+  return { plancha, res: colocar(piezas, plancha.ancho, plancha.alto, cfg.margen, sep) };
+}
+
+function calcular() {
+  const cfg = leer();
+  const mensajes = validar(cfg);
+  $('notaGrosor').textContent = cfg.material ? notaGrosor(cfg.material, cfg.grosor) : 'Mide el tablero con el calibre y pon lo que dé.';
+  $('notaEsquina').textContent = {
+    dog: 'Vacía en diagonal: la esquina queda viva y la otra pieza entra hasta el fondo. Se ve poco desde fuera.',
+    tbone: 'Vacía hacia el fondo de la ranura: no asoma por los lados. Mejor cuando la unión queda a la vista.',
+    nada: `La fresa deja las esquinas redondas (radio ${fmt(cfg.fresa / 2)} mm): la otra pieza no entra hasta el fondo.`,
+  }[cfg.esquina];
+
+  const sep = cfg.fresa + 4; // la fresa tiene que pasar entre dos piezas sin tocarlas
+  const hayError = mensajes.some((m) => m.tipo === 'error');
+  let dibujo = null, plancha = null, piezas = [];
+  if (!hayError) {
+    piezas = piezasCruz(cfg);
+    const r = elegirPlancha(cfg, piezas, sep);
+    plancha = r.plancha;
+    if (!plancha || !r.res) {
+      mensajes.push({ tipo: 'error', texto: 'Este material no se vende en un formato que entre en la fresadora.' });
+    } else if (r.res.noCaben.length) {
+      mensajes.push({ tipo: 'error', texto: `No caben en la plancha: ${r.res.noCaben.map((p) => p.nombre).join(', ')}. Usa una plancha mayor o piezas más cortas.` });
+    } else {
+      const pl = r.res.planchas[0];
+      if (r.res.planchas.length > 1) {
+        mensajes.push({ tipo: 'aviso', texto: `No caben todas en una plancha: harían falta ${r.res.planchas.length}. De momento solo se dibuja la primera; elige una plancha mayor.` });
+      }
+      const colocadas = pl?.colocadas ?? [];
+      const previo = construirDibujo(plancha, colocadas);
+      const fin = cfg.final ? corteFinal(plancha, previo.cajas, cfg.fresa) : null;
+      dibujo = construirDibujo(plancha, colocadas, { grabarNombres: cfg.grabar, final: fin });
+      dibujo.retal = fin?.retal ?? null;
+    }
+  }
+
+  // Prueba de ajuste: el peine y la tira, juntos en un trabajo pequeño.
+  let prueba = null;
+  if (cfg.grosor > 0 && cfg.fresa > 0 && cfg.grosor >= cfg.fresa) {
+    const [peine, tira] = piezasPrueba(cfg);
+    const m = 10;
+    const colocadas = [{ pieza: peine, x: m, y: m, girada: false }, { pieza: tira, x: m, y: m + peine.h + sep, girada: false }];
+    prueba = construirDibujo({ ancho: peine.w + 2 * m, alto: peine.h + sep + tira.h + 2 * m }, colocadas);
+    prueba.esPrueba = true;
+  }
+
+  if (!hayError && !mensajes.length) mensajes.push({ tipo: 'ok', texto: 'Antes de cortar, corta la prueba de ajuste con el mismo tablero y la misma fresa.' });
+  $('mensajes').innerHTML = mensajes.map((m) => `<li class="${m.tipo}">${m.texto}</li>`).join('');
+
+  ultimo = { cfg, dibujo, prueba, piezas, plancha };
+  pintar();
+  resumen(cfg, piezas, plancha);
+  tabla(cfg, piezas);
+  detalle(cfg);
+}
+
+// --- Dibujo en pantalla ----------------------------------------------------------
+
+function pintar() {
+  const d = vista === 'prueba' ? ultimo?.prueba : ultimo?.dibujo;
+  const svg = $('plano');
+  $('bajarDXF').disabled = $('bajarSVG').disabled = !d;
+  $('bajarDXF').textContent = vista === 'prueba' ? '↓ DXF de la prueba' : '↓ DXF para Cut2D';
+  if (!d) { svg.innerHTML = ''; $('leyenda').innerHTML = ''; return; }
+  const m = Math.max(d.ancho, d.alto) * 0.01;
+  svg.setAttribute('viewBox', `${-m} ${-m} ${d.ancho + 2 * m} ${d.alto + 2 * m}`);
+  const camino = (e) => e.pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join('') + (e.cerrada ? 'Z' : '');
+  let s = `<rect x="0" y="0" width="${d.ancho}" height="${d.alto}" fill="${d.esPrueba ? '#fff' : '#f3eee2'}" stroke="#999" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  if (d.retal) {
+    const fin = d.entidades.find((e) => e.capa === 'final');
+    const [[x1, y1]] = fin.pts;
+    const vertical = fin.pts[0][0] === fin.pts[1][0];
+    const rx = vertical ? x1 : 0, ry = vertical ? 0 : y1;
+    s += `<rect x="${rx}" y="${ry}" width="${d.retal.ancho}" height="${d.retal.alto}" fill="url(#rayado)"/>`;
+    const tam = Math.min(d.retal.ancho, d.retal.alto) / 8;
+    s += `<text x="${rx + d.retal.ancho / 2}" y="${ry + d.retal.alto / 2}" font-size="${Math.min(tam, 40)}" text-anchor="middle" dominant-baseline="middle" fill="#888" font-family="IBM Plex Mono, monospace">RETAL ${Math.round(d.retal.ancho)} × ${Math.round(d.retal.alto)}</text>`;
+  }
+  for (const e of d.entidades) {
+    const c = CAPAS[e.capa];
+    const discontinua = e.capa === 'final' ? ' stroke-dasharray="8 5"' : '';
+    s += `<path d="${camino(e)}" fill="${e.cerrada ? '#fff' : 'none'}" stroke="${c.color}" stroke-width="1.4" vector-effect="non-scaling-stroke"${discontinua}/>`;
+  }
+  if (!d.esPrueba && !ultimo.cfg.grabar) {
+    for (const c of d.cajas) {
+      const tam = Math.min(c.w, c.h) / 5;
+      s += `<text x="${c.x + c.w / 2}" y="${c.y + c.h * 0.78}" font-size="${tam}" text-anchor="middle" dominant-baseline="middle" fill="#bbb" font-family="IBM Plex Mono, monospace">${c.nombre}</text>`;
+    }
+  }
+  svg.innerHTML = `<defs><pattern id="rayado" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#f3eee2"/><line x1="0" y1="0" x2="0" y2="12" stroke="#d8d0bd" stroke-width="4"/></pattern></defs>` + s;
+  const usadas = Object.keys(CAPAS).filter((k) => d.entidades.some((e) => e.capa === k));
+  $('leyenda').innerHTML = usadas.map((k) => `<span><i style="background:${CAPAS[k].color}"></i>${CAPAS[k].dxf}</span>`).join('');
+}
+
+function resumen(cfg, piezas, plancha) {
+  const w = cfg.grosor + cfg.holgura;
+  const datos = [
+    ['Ranura', `${fmt(w)}×${fmt(cfg.alto / 2)}`],
+    ['Piezas', String(piezas.length || '—')],
+    ['Plancha', plancha ? `${plancha.ancho}×${plancha.alto}` : '—'],
+  ];
+  if (plancha?.precio != null) datos.push(['Coste', euros(plancha.precio)]);
+  $('resumen').innerHTML = datos.map(([a, b]) => `<div class="dato"><span>${a}</span><b>${b}</b></div>`).join('');
+}
+
+function tabla(cfg, piezas) {
+  if (!piezas.length) { $('tabla').innerHTML = ''; return; }
+  const filas = [
+    ['X01' + (cfg.nX > 1 ? `–X${String(cfg.nX).padStart(2, '0')}` : ''), cfg.largoX, cfg.nY, cfg.nX, 'hacia arriba'],
+    ['Y01' + (cfg.nY > 1 ? `–Y${String(cfg.nY).padStart(2, '0')}` : ''), cfg.largoY, cfg.nX, cfg.nY, 'hacia abajo'],
+  ];
+  $('tabla').innerHTML = `<thead><tr><th>Pieza</th><th class="num">Medida (mm)</th><th class="num">Ranuras</th><th>Se monta con las ranuras</th><th class="num">Uds.</th></tr></thead><tbody>` +
+    filas.map(([n, L, r, u, s]) => `<tr><td>${n}</td><td class="num">${fmt(L)} × ${fmt(cfg.alto)}</td><td class="num">${r}</td><td>${s}</td><td class="num">${u}</td></tr>`).join('') +
+    `</tbody><tfoot><tr><td colspan="5" style="color:var(--suave);font-size:13px;padding-top:10px">Ranuras de ${fmt(cfg.grosor + cfg.holgura)} mm de ancho (grosor ${fmt(cfg.grosor)} + holgura ${fmt(cfg.holgura)}) y ${fmt(cfg.alto / 2)} mm de fondo, con fresa de ${fmt(cfg.fresa)} mm. Prueba de ajuste: holguras de ${HOLGURAS_PRUEBA.map(fmt).join(', ')} mm.</td></tr></tfoot>`;
+}
+
+/** Esquina de una ranura muy ampliada, con la fresa dibujada donde vacía. */
+function detalle(cfg) {
+  const r = cfg.fresa / 2, w = cfg.grosor + cfg.holgura;
+  if (!(r > 0) || !(w > 0)) { $('detalle').innerHTML = ''; return; }
+  const vb = Math.max(6, r * 2.4);
+  const k = Math.SQRT2 * r;
+  const fondo = vb * 0.4; // y de la esquina, en el sistema del detalle
+  const y0 = fondo - 3 * vb;
+  const tramo = cfg.esquina === 'dog' ? `L0,${fondo - k} A${r},${r} 0 0 0 ${k},${fondo}`
+    : cfg.esquina === 'tbone' ? `L0,${fondo} A${r},${r} 0 0 0 ${2 * r},${fondo}`
+    : `L0,${fondo - r} A${r},${r} 0 0 0 ${r},${fondo}`;
+  const centro = cfg.esquina === 'dog' ? [r / Math.SQRT2, fondo - r / Math.SQRT2]
+    : cfg.esquina === 'tbone' ? [r, fondo] : [r, fondo - r];
+  const x0 = -vb * 0.6;
+  let s = `<rect x="${x0}" y="${-vb}" width="${4 * vb}" height="${2 * vb}" fill="#fff"/>`;
+  s += `<path d="M${x0 - 1},${y0} L0,${y0} ${tramo} L${3 * vb},${fondo} L${3 * vb},${3 * vb} L${x0 - 1},${3 * vb} Z" fill="#ead9b0" stroke="#00c000" stroke-width="${vb / 30}"/>`;
+  s += `<circle cx="${centro[0]}" cy="${centro[1]}" r="${r}" fill="rgba(255,46,147,.25)" stroke="#ff2e93" stroke-width="${vb / 45}" stroke-dasharray="${vb / 12} ${vb / 20}"/>`;
+  s += `<circle cx="${centro[0]}" cy="${centro[1]}" r="${vb / 26}" fill="#ff2e93"/>`;
+  s += `<path d="M0,${y0} L0,${fondo} L${3 * vb},${fondo}" fill="none" stroke="#000" stroke-width="${vb / 60}" stroke-dasharray="${vb / 18} ${vb / 22}"/>`;
+  $('detalle').setAttribute('viewBox', `${x0} ${-vb * 0.6} ${3 * vb} ${1.55 * vb}`);
+  $('detalle').setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  $('detalle').innerHTML = s;
+  $('notaDetalle').textContent = `Fresa de ${fmt(cfg.fresa)} mm (rosa). Puntos: la esquina viva que necesita la otra pieza.`;
+}
+
+// --- Descargas -----------------------------------------------------------------------
+
+function nombreArchivo(ext) {
+  const c = ultimo.cfg;
+  if (vista === 'prueba') return `prueba-ajuste-${fmt(c.grosor)}mm-fresa${fmt(c.fresa)}.${ext}`.replace(/,/g, '_');
+  return `uniones-cruz-${c.largoX}x${c.largoY}x${c.alto}-${c.nX}x${c.nY}.${ext}`;
+}
+
+function descargar(contenido, tipo, nombre) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([contenido], { type: tipo }));
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$('bajarDXF').addEventListener('click', () => {
+  const d = vista === 'prueba' ? ultimo.prueba : ultimo.dibujo;
+  if (d) descargar(aDXF(d), 'application/dxf', nombreArchivo('dxf'));
+});
+$('bajarSVG').addEventListener('click', () => {
+  const d = vista === 'prueba' ? ultimo.prueba : ultimo.dibujo;
+  if (d) descargar(aSVG(d, 'Uniones para CNC · Soluciones Carabanchel'), 'image/svg+xml', nombreArchivo('svg'));
+});
+
+// --- Eventos -------------------------------------------------------------------------
+
+for (const b of document.querySelectorAll('.pestana-vista')) {
+  b.addEventListener('click', () => {
+    vista = b.dataset.vista;
+    for (const o of document.querySelectorAll('.pestana-vista')) o.setAttribute('aria-pressed', String(o === b));
+    pintar();
+  });
+}
+
+$('material').addEventListener('change', () => {
+  const m = MATERIALES.find((x) => x.id === $('material').value);
+  if (m) f.elements.grosor.value = m.grosor;
+});
+
+$('deCero').addEventListener('click', () => {
+  f.reset();
+  $('material').value = MATERIAL_INICIAL;
+  $('maquina').value = 'teccam';
+  $('formato').value = 'auto';
+  calcular();
+});
+
+f.addEventListener('input', calcular);
+f.addEventListener('change', calcular);
+
+rellenarMateriales();
+rellenarMaquinas();
+prepararUnidades(f);
+calcular();

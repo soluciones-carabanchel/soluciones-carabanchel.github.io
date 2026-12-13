@@ -17,6 +17,14 @@ export const MAQUINAS = {
 
 export const GROSOR_MAX_LASER = 10;
 
+// Fresadoras CNC del FabLab. activa: false = aún sin poner en marcha.
+// El trabajo se prepara en DXF (un archivo por trabajo, capas por trayectoria) y se lanza desde Cut2D.
+export const FRESADORAS = {
+  teccam: { nombre: 'Tec Cam', cama: { ancho: 2500, alto: 1250 }, activa: true },
+  stepcraft: { nombre: 'Stepcraft', cama: { ancho: 800, alto: 600 }, activa: false },
+  roland: { nombre: 'Roland', cama: { ancho: 200, alto: 150 }, activa: false },
+};
+
 const f = (ancho, alto, precio) => ({ ancho, alto, precio });
 
 export const MATERIALES = [
@@ -72,6 +80,12 @@ export function formatosPara(material, maquina) {
 export function materialesLaser() {
   return MATERIALES.filter((m) => !m.noLaser && m.grosor <= GROSOR_MAX_LASER &&
     Object.values(MAQUINAS).some((q) => formatosPara(m, q).length));
+}
+
+/** Materiales para fresar: maderas y plásticos (sin cartones) que entran en alguna fresadora activa. */
+export function materialesCNC() {
+  return MATERIALES.filter((m) => m.tipo !== 'Cartón' &&
+    Object.values(FRESADORAS).some((q) => q.activa && formatosPara(m, q).length));
 }
 
 export const euros = (n) => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
