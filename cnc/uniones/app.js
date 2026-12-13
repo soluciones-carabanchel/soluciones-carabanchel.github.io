@@ -1,5 +1,5 @@
 // Uniones para CNC: interfaz. La geometría está en geometria.js y la exportación en exportar.js.
-import { MATERIALES, FRESADORAS, materialesCNC, formatosPara, euros, notaGrosor } from '../../comun/materiales.js';
+import { MATERIALES, FRESADORAS, materialesCNC, euros, notaGrosor } from '../../comun/materiales.js';
 import { prepararUnidades } from '../../comun/unidades.js';
 import { colocar } from '../../cajas/nesting.js';
 import { piezasCruz, piezasPrueba, validar, ensamblarCruz, bloquesCNC, HOLGURAS_PRUEBA } from './geometria.js';
@@ -34,15 +34,33 @@ function rellenarMaquinas() {
   $('maquina').value = 'teccam';
 }
 
+/**
+ * Tableros para la fresadora como se colocan en Cut2D, con el 0,0 abajo a la izquierda:
+ * el lado de 1220 o 1250 del tablero en horizontal (X) y el otro, sea cual sea, en vertical (Y).
+ */
+function cabeEnCama(ancho, alto, maquina) {
+  const { ancho: W, alto: H } = maquina.cama;
+  return (ancho <= W && alto <= H) || (ancho <= H && alto <= W);
+}
+function formatosCNC(material, maquina) {
+  return material.formatos
+    .map((fo) => {
+      const ancho = [fo.ancho, fo.alto].find((l) => l >= 1200 && l <= 1250) ?? Math.max(fo.ancho, fo.alto);
+      return { ...fo, ancho, alto: fo.ancho + fo.alto - ancho };
+    })
+    .filter((fo) => cabeEnCama(fo.ancho, fo.alto, maquina));
+}
+
 function rellenarFormatos(material, maquina) {
   const sel = $('formato');
-  const formatos = material ? formatosPara(material, maquina) : [];
+  const formatos = material ? formatosCNC(material, maquina) : [];
   const clave = `${material?.id}|${maquina.nombre}`;
   if (sel.dataset.clave !== clave) {
     sel.dataset.clave = clave;
     const antes = sel.value;
     sel.innerHTML = '<option value="auto">La más barata en la que cabe</option>' +
-      formatos.map((fo, i) => `<option value="${i}">${fo.ancho} × ${fo.alto} mm · ${euros(fo.precio)}</option>`).join('');
+      formatos.map((fo, i) => `<option value="${i}">${fo.ancho} × ${fo.alto} mm · ${euros(fo.precio)}</option>`).join('') +
+      '<option value="otra">Otra medida (retal)</option>';
     sel.value = [...sel.options].some((o) => o.value === antes) ? antes : 'auto';
   }
   return formatos;
@@ -71,14 +89,15 @@ function leer() {
 function elegirPlancha(cfg, piezas, sep) {
   const material = cfg.material;
   $('campoFormato').hidden = !material;
-  $('campoPropia').hidden = !!material;
-  if (!material) {
-    const plancha = { ancho: parseFloat(f.elements.planchaAncho.value) || 0, alto: parseFloat(f.elements.planchaAlto.value) || 0, precio: null };
+  const formatos = material ? rellenarFormatos(material, cfg.maquina) : [];
+  const elegido = $('formato').value;
+  const libre = !material || elegido === 'otra';
+  $('campoPropia').hidden = !libre;
+  if (libre) {
+    const plancha = { ancho: parseFloat(f.elements.planchaAncho.value) || 0, alto: parseFloat(f.elements.planchaAlto.value) || 0, precio: null, libre: true };
     return { plancha, res: colocar(piezas, plancha.ancho, plancha.alto, cfg.margen, sep) };
   }
-  const formatos = rellenarFormatos(material, cfg.maquina);
   if (!formatos.length) return { plancha: null, res: null };
-  const elegido = $('formato').value;
   if (elegido !== 'auto') {
     const plancha = formatos[+elegido];
     return { plancha, res: colocar(piezas, plancha.ancho, plancha.alto, cfg.margen, sep) };
@@ -116,11 +135,15 @@ function calcular() {
   const hayError = mensajes.some((m) => m.tipo === 'error');
   let dibujo = null, plancha = null, piezas = [];
   if (!hayError) {
-    const giro = { auto: undefined, largo: 'no', ancho: 'si' }[cfg.veta];
+    const giro = { auto: undefined, vertical: 'si', horizontal: 'no' }[cfg.veta]; // las piezas nacen tumbadas (largo en X)
     piezas = piezasCruz(cfg);
     const bloques = bloquesCNC(piezas, cfg).map((b) => ({ ...b, giro: girosFijados[b.nombre] ?? giro }));
     const r = elegirPlancha(cfg, bloques, sep);
     plancha = r.plancha;
+    if (plancha?.libre && !cabeEnCama(plancha.ancho, plancha.alto, cfg.maquina)) {
+      const { ancho: W, alto: H } = cfg.maquina.cama;
+      mensajes.push({ tipo: 'aviso', texto: `Un tablero de ${fmt(plancha.ancho)} × ${fmt(plancha.alto)} mm no entra en la cama de la ${cfg.maquina.nombre} (${Math.min(W, H)} × ${Math.max(W, H)} mm).` });
+    }
     if (!plancha || !r.res) {
       mensajes.push({ tipo: 'error', texto: 'Este material no se vende en un formato que entre en la fresadora.' });
     } else if (r.res.noCaben.length) {
@@ -172,8 +195,8 @@ function pintar() {
   const camino = (e) => e.pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join('') + (e.cerrada ? 'Z' : '');
   let s = `<rect x="0" y="0" width="${d.ancho}" height="${d.alto}" fill="${d.esPrueba ? '#fff' : '#f3eee2'}" stroke="#999" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
   if (!d.esPrueba && ultimo.cfg.veta !== 'auto') {
-    // vetas de la plancha: a lo largo (horizontal) o a lo ancho (vertical) según la elección
-    const vert = ultimo.cfg.veta === 'ancho';
+    // vetas de la plancha en el sentido elegido
+    const vert = ultimo.cfg.veta === 'vertical';
     const n = Math.round((vert ? d.ancho : d.alto) / 25);
     for (let i = 1; i < n; i++) {
       const k = (i * (vert ? d.ancho : d.alto)) / n, ond = 6 * Math.sin(i * 1.7);
@@ -182,10 +205,7 @@ function pintar() {
     }
   }
   if (d.retal) {
-    const fin = d.entidades.find((e) => e.capa === 'final');
-    const [[x1, y1]] = fin.pts;
-    const vertical = fin.pts[0][0] === fin.pts[1][0];
-    const rx = vertical ? x1 : 0, ry = vertical ? 0 : y1;
+    const { x: rx, y: ry } = d.retal;
     s += `<rect x="${rx}" y="${ry}" width="${d.retal.ancho}" height="${d.retal.alto}" fill="url(#rayado)"/>`;
     const tam = Math.min(d.retal.ancho, d.retal.alto) / 8;
     s += `<text x="${rx + d.retal.ancho / 2}" y="${ry + d.retal.alto / 2}" font-size="${Math.min(tam, 40)}" text-anchor="middle" dominant-baseline="middle" fill="#888" font-family="IBM Plex Mono, monospace">RETAL ${Math.round(d.retal.ancho)} × ${Math.round(d.retal.alto)}</text>`;
@@ -204,6 +224,10 @@ function pintar() {
       s += `<text x="${et.x}" y="${et.y}" font-size="${et.tam}" text-anchor="middle" dominant-baseline="middle" fill="${fija ? '#ff2e93' : '#bbb'}" font-family="IBM Plex Mono, monospace" pointer-events="none">${et.nombre}${fija ? ' ↻' : ''}</text>`;
     }
   }
+  // origen del DXF: abajo a la izquierda, como en Cut2D
+  const k = Math.max(d.ancho, d.alto) * 0.04;
+  s += `<g pointer-events="none" stroke="#ff2e93" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"><path d="M0 ${d.alto}h${k}M0 ${d.alto}v${-k}"/></g>` +
+    `<text x="${k * 0.15}" y="${d.alto - k * 0.25}" font-size="${k * 0.32}" fill="#ff2e93" font-family="IBM Plex Mono, monospace" pointer-events="none">0,0</text>`;
   svg.innerHTML = `<defs><pattern id="rayado" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#f3eee2"/><line x1="0" y1="0" x2="0" y2="12" stroke="#d8d0bd" stroke-width="4"/></pattern></defs>` + s;
   $('soltarGiros').hidden = d.esPrueba || !Object.keys(girosFijados).length;
   const usadas = Object.keys(CAPAS).filter((k) => d.entidades.some((e) => e.capa === k));

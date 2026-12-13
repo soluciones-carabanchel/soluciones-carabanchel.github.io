@@ -108,13 +108,13 @@
             <select name="maquina" id="maquina" aria-label="Fresadora"></select>
             <label class="separado" id="campoFormato">Plancha que se compra <select name="formato" id="formato" aria-label="Plancha que se compra"></select></label>
             <div class="campos dos separado" id="campoPropia" hidden>
-              <label>Ancho plancha <span class="unidad"><input type="number" name="planchaAncho" value="1220" min="50" step="1" inputmode="decimal"></span></label>
-              <label>Alto plancha <span class="unidad"><input type="number" name="planchaAlto" value="610" min="50" step="1" inputmode="decimal"></span></label>
+              <label>Horizontal (X) <span class="unidad"><input type="number" name="planchaAncho" value="1220" min="50" step="1" inputmode="decimal"></span></label>
+              <label>Vertical (Y) <span class="unidad"><input type="number" name="planchaAlto" value="610" min="50" step="1" inputmode="decimal"></span></label>
             </div>
             <label class="separado">Orientación en la plancha <select name="veta" id="veta" aria-label="Orientación de las piezas en la plancha">
               <option value="auto" selected>Automática (la que mejor aprovecha)</option>
-              <option value="largo">Piezas a lo largo de la plancha</option>
-              <option value="ancho">Piezas a lo ancho de la plancha</option>
+              <option value="vertical">Piezas en vertical (a lo largo del tablero)</option>
+              <option value="horizontal">Piezas en horizontal (a lo ancho del tablero)</option>
             </select></label>
             <small class="nota-campo">Para que la veta de la madera vaya a lo largo de las piezas, elige el sentido de la veta de la plancha.</small>
             <div class="campos dos separado">

@@ -30,12 +30,15 @@ const num = (n) => Number(n.toFixed(3));
  * Lleva las piezas colocadas a un dibujo neutro: { ancho, alto, plancha, entidades: [{capa, pts, cerrada, pieza?}] }
  * (y hacia abajo, origen arriba a la izquierda de la plancha).
  * colocadas: [{ pieza, x, y, girada }] (las piezas de geometria.js, en su sistema con y hacia abajo).
+ * El nesting llena desde arriba; aquí se le da la vuelta para que las piezas queden pegadas
+ * al 0,0 del DXF (abajo a la izquierda) y lo que sobra, arriba.
  * opciones: { grabarNombres, final: {x1,y1,x2,y2} | null }
  */
 export function construirDibujo(plancha, colocadas, opciones = {}) {
   const entidades = [];
   const cajas = [];
-  for (const { pieza: p, x, y, girada } of colocadas) {
+  for (const { pieza: p, x, y: yArriba, girada } of colocadas) {
+    const y = plancha.alto - yArriba - (girada ? p.w : p.h);
     // girada: 90° en sentido horario (la pieza queda de alto p.w y ancho p.h)
     const tr = girada ? ([px, py]) => [x + (p.h - py), y + px] : ([px, py]) => [x + px, y + py];
     // Para la fresadora: perímetro (perfil) + ranuras como cajeado pasante + cortes en línea.
@@ -79,11 +82,11 @@ export function corteFinal(plancha, cajas, fresa, minimo = 100) {
   if (!cajas.length) return null;
   const sep = fresa + 3;
   const maxX = Math.max(...cajas.map((c) => c.x + c.w)) + sep;
-  const maxY = Math.max(...cajas.map((c) => c.y + c.h)) + sep;
-  const dcha = plancha.ancho - maxX, abajo = plancha.alto - maxY;
+  const minY = Math.min(...cajas.map((c) => c.y)) - sep; // las piezas están abajo: sobra arriba
+  const dcha = plancha.ancho - maxX, arriba = minY;
   const opciones = [];
-  if (dcha >= minimo) opciones.push({ x1: maxX, y1: 0, x2: maxX, y2: plancha.alto, retal: { ancho: dcha, alto: plancha.alto } });
-  if (abajo >= minimo) opciones.push({ x1: 0, y1: maxY, x2: plancha.ancho, y2: maxY, retal: { ancho: plancha.ancho, alto: abajo } });
+  if (dcha >= minimo) opciones.push({ x1: maxX, y1: 0, x2: maxX, y2: plancha.alto, retal: { x: maxX, y: 0, ancho: dcha, alto: plancha.alto } });
+  if (arriba >= minimo) opciones.push({ x1: 0, y1: minY, x2: plancha.ancho, y2: minY, retal: { x: 0, y: 0, ancho: plancha.ancho, alto: arriba } });
   opciones.sort((a, b) => b.retal.ancho * b.retal.alto - a.retal.ancho * a.retal.alto);
   return opciones[0] ?? null;
 }
