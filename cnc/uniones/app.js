@@ -232,9 +232,14 @@ function svgPlancha(d, i, w, h) {
     const c = CAPAS[e.capa];
     const discontinua = e.capa === 'final' ? ' stroke-dasharray="8 5"' : '';
     const pz = e.pieza && !d.esPrueba ? ` class="pieza" data-pieza="${e.pieza}"` : '';
-    const relleno = e.capa === 'pasante' ? '#d4eef7' : e.cerrada ? '#fff' : 'none';
+    const relleno = e.capa === 'pasante' ? 'rgba(0,160,200,.18)' : e.cerrada ? '#fff' : 'none';
     const raton = e.pieza ? '' : ' pointer-events="none"';
     s += `<path${pz}${raton} d="${camino(e)}" fill="${relleno}" stroke="${c.color}" stroke-width="1.4" vector-effect="non-scaling-stroke"${discontinua}/>`;
+  }
+  // El perímetro exterior es cerrado y pasa por debajo de las ranuras: se repasa encima,
+  // fino y discontinuo, para que se vea que sigue entero.
+  for (const e of d.entidades) if (e.capa === 'exterior') {
+    s += `<path pointer-events="none" d="${camino(e)}" fill="none" stroke="${CAPAS.exterior.color}" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`;
   }
   if (!d.esPrueba && !ultimo.cfg.grabar) {
     for (const c of d.cajas) for (const et of c.etiquetas) {
