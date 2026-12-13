@@ -74,7 +74,8 @@
           <fieldset>
             <legend>Fresa y esquinas</legend>
             <label>Diámetro de la fresa <span class="unidad"><input type="number" name="fresa" value="6" step="0.5" inputmode="decimal" list="fresas"></span></label>
-            <datalist id="fresas"><option value="3"><option value="4"><option value="6"><option value="8"></datalist>
+            <datalist id="fresas"><option value="3"><option value="6"><option value="8"><option value="12"></datalist>
+            <small class="nota-campo">En el taller: 3, 6 (la habitual), 8 y 12 mm, planas helicoidales.</small>
             <div class="esquinas separado" role="radiogroup" aria-label="Esquinas interiores">
               <label><input type="radio" name="esquina" value="dog" checked>
                 <svg viewBox="0 0 40 34"><path d="M8 2v20a5 5 0 0 0 7 7h10a5 5 0 0 0 7-7V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Dog-bone</label>
@@ -89,8 +90,8 @@
             <legend>Máquina</legend>
             <select aria-label="Fresadora">
               <option selected>Tec Cam · 2500 × 1250 mm</option>
-              <option>Stepcraft · 800 × 600 mm</option>
-              <option>Roland · 200 × 150 mm</option>
+              <option disabled>Stepcraft · 800 × 600 mm (aún parada)</option>
+              <option disabled>Roland · 200 × 150 mm (aún parada)</option>
             </select>
             <small class="nota-campo">El DXF va a Cut2D con una capa por tipo de trayectoria.</small>
           </fieldset>
