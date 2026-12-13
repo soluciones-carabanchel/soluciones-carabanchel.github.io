@@ -86,6 +86,15 @@
             <small class="nota-campo" id="notaEsquina"></small>
           </fieldset>
           <fieldset>
+            <legend>Máquina</legend>
+            <select aria-label="Fresadora">
+              <option selected>Tec Cam · 2500 × 1250 mm</option>
+              <option>Stepcraft · 800 × 600 mm</option>
+              <option>Roland · 200 × 150 mm</option>
+            </select>
+            <small class="nota-campo">El DXF va a Cut2D con una capa por tipo de trayectoria.</small>
+          </fieldset>
+          <fieldset>
             <legend>Piezas</legend>
             <div class="campos dos">
               <label>Largo <span class="unidad"><input type="number" name="largo" value="300" inputmode="decimal"></span></label>
@@ -113,10 +122,10 @@
           </div>
         </div>
         <div class="barra-descargas">
+          <button class="boton" type="button">↓ DXF para Cut2D</button>
           <button class="boton secundario" type="button">↓ SVG</button>
-          <button class="boton secundario" type="button">↓ DXF</button>
           <div class="leyenda">
-            <span><i class="capa-grabado"></i>Grabado</span>
+            <span><i class="capa-grabado"></i>Grabado (V)</span>
             <span><i class="capa-corte-int"></i>Perfil interior</span>
             <span><i class="capa-corte-ext"></i>Perfil exterior</span>
           </div>
