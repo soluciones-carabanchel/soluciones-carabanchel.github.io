@@ -111,6 +111,7 @@ function calcular() {
   $('campoHacia').hidden = f.elements.esquina.value !== 'tbone';
 
   const sep = cfg.separacion;
+  if (cfg.grupo > 1 && sep >= cfg.fresa + 1 && sep < 1.5 * cfg.fresa + 2) mensajes.push({ tipo: 'aviso', texto: `El corte en línea sale ${fmt(cfg.fresa)} mm por cada lado del grupo: con ${fmt(sep)} mm de separación puede tocar la pieza de al lado. Pon al menos ${fmt(1.5 * cfg.fresa + 2)} mm.` });
   if (sep < cfg.fresa + 1) mensajes.push({ tipo: 'aviso', texto: `Separación de ${fmt(sep)} mm: con fresa de ${fmt(cfg.fresa)} mm la herramienta toca la pieza de al lado. Pon al menos ${fmt(cfg.fresa + 2)} mm.` });
   const hayError = mensajes.some((m) => m.tipo === 'error');
   let dibujo = null, plancha = null, piezas = [];

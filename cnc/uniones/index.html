@@ -76,9 +76,12 @@
 
           <fieldset>
             <legend>Fresa y esquinas</legend>
-            <label>Diámetro de la fresa <span class="unidad"><input type="number" name="fresa" value="6" min="1" max="25" step="0.5" inputmode="decimal" list="fresas"></span></label>
-            <datalist id="fresas"><option value="3"><option value="6"><option value="8"><option value="12"></datalist>
-            <small class="nota-campo">En el taller: planas de 3, 6 (la habitual), 8 y 12 mm.</small>
+            <label>Fresa plana <select name="fresa" aria-label="Diámetro de la fresa">
+              <option value="3">Ø 3 mm</option>
+              <option value="6" selected>Ø 6 mm (la habitual)</option>
+              <option value="8">Ø 8 mm</option>
+              <option value="12">Ø 12 mm</option>
+            </select></label>
             <div class="esquinas separado" role="radiogroup" aria-label="Esquinas interiores">
               <label><input type="radio" name="esquina" value="dog" checked>
                 <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 2v20a5 5 0 0 0 7 7h10a5 5 0 0 0 7-7V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Dog-bone</label>
@@ -91,7 +94,7 @@
               <label><input type="radio" name="hacia" value="fondo" checked>
                 <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 2v24a4 4 0 0 0 8 0h8a4 4 0 0 0 8 0V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Hacia el fondo</label>
               <label><input type="radio" name="hacia" value="lados">
-                <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M12 2v16a4 4 0 0 0 0 8v4h16v-4a4 4 0 0 0 0-8V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Hacia los lados</label>
+                <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M12 2v20a4 4 0 0 0 0 8h16a4 4 0 0 0 0-8V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Hacia los lados</label>
             </div>
             <small class="nota-campo" id="notaEsquina"></small>
             <figure class="detalle-esquina separado">
@@ -116,7 +119,7 @@
             <small class="nota-campo">Para que la veta de la madera vaya a lo largo de las piezas, elige el sentido de la veta de la plancha.</small>
             <div class="campos dos separado">
               <label>Margen al borde <span class="unidad"><input type="number" name="margen" value="20" min="0" max="200" step="1" inputmode="decimal"></span></label>
-              <label>Separación <span class="unidad"><input type="number" name="separacion" value="10" min="0" max="100" step="1" inputmode="decimal"></span></label>
+              <label>Separación <span class="unidad"><input type="number" name="separacion" value="20" min="0" max="100" step="1" inputmode="decimal"></span></label>
             </div>
             <small class="nota-campo">Separación: hueco entre piezas. Tiene que ser mayor que la fresa para que pase entre dos piezas sin tocarlas.</small>
             <label class="separado">Juntar piezas iguales de <span class="unidad" data-unidad="en"><input type="number" name="grupo" value="1" min="1" max="10" step="1" inputmode="numeric"></span></label>

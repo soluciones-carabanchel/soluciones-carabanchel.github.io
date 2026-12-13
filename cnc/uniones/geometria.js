@@ -202,7 +202,8 @@ export function bloquesCNC(piezas, { fresa: D, esquina, grupo = 1 }) {
       }
       for (let k = 0; k + 1 < ms.length; k++) {
         const y = oy(k) + A + D / 2;
-        lineas.push([[0, y], [L, y]]);
+        // sale un diámetro de fresa por cada lado para asegurar que separa del todo
+        lineas.push([[-D, y], [L + D, y]]);
       }
       bloques.push({
         nombre: ms.map((m) => m.nombre).join('+'), w: L, h: H,
