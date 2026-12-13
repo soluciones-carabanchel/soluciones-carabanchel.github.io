@@ -151,13 +151,17 @@ export const invertir = (pol) => [...pol].reverse();
 export const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
 /**
- * Vacía las esquinas interiores de un contorno con un círculo del radio de la fresa
- * (dog-bone), para que la pieza que entra llegue hasta el fondo.
+ * Vacía las esquinas interiores de un contorno con un círculo del radio de la fresa,
+ * para que la pieza que entra llegue hasta el fondo.
+ *   tipo 'dog'   dog-bone: en diagonal, por la bisectriz de la esquina.
+ *   tipo 'fondo' T-bone con el círculo sobre la pared más larga de la esquina: vacía hacia
+ *                el fondo de muescas y mortajas (la pared paralela al canto).
+ *   tipo 'lados' T-bone con el círculo sobre la pared más corta: vacía hacia los lados.
  * El polígono tiene que ir con el material a la izquierda: exteriores en sentido
  * antihorario y agujeros (o cajeados) en sentido horario. Las esquinas que giran a la
  * derecha son las interiores. «solo» limita las esquinas a vaciar (p. ej. dentro de la pieza).
  */
-export function dogbones(pol, r, { solo = () => true, pasos = 10 } = {}) {
+export function dogbones(pol, r, { solo = () => true, pasos = 10, tipo = 'dog' } = {}) {
   const n = pol.length;
   const out = [];
   for (let k = 0; k < n; k++) {
@@ -166,6 +170,7 @@ export function dogbones(pol, r, { solo = () => true, pasos = 10 } = {}) {
     const a = [(V[0] - P[0]) / la, (V[1] - P[1]) / la], b = [(N[0] - V[0]) / lb, (N[1] - V[1]) / lb];
     const cruz = a[0] * b[1] - a[1] * b[0];
     if (cruz > -EPS || !solo(V)) { out.push(V); continue; }
+    if (tipo !== 'dog') { out.push(...tbone(V, a, b, la, lb, r, tipo, pasos)); continue; }
     const u = [(b[0] - a[0]) / Math.SQRT2, (b[1] - a[1]) / Math.SQRT2];
     const C = [V[0] + r * u[0], V[1] + r * u[1]];
     const s = r * Math.SQRT2;
@@ -178,6 +183,27 @@ export function dogbones(pol, r, { solo = () => true, pasos = 10 } = {}) {
       const t = t1 + (sentido * Math.PI * i) / (2 * pasos);
       out.push(i === 0 ? P1 : i === 2 * pasos ? P2 : [C[0] + r * Math.cos(t), C[1] + r * Math.sin(t)]);
     }
+  }
+  return out;
+}
+
+// T-bone: círculo de radio r con el centro sobre una de las dos paredes, a r de la esquina.
+// Pasa por la esquina y sobresale r más allá de esa pared (hacia el material).
+function tbone(V, a, b, la, lb, r, tipo, pasos) {
+  const sobreEntrada = tipo === 'fondo' ? la >= lb : la < lb;
+  const w = sobreEntrada ? [-a[0], -a[1]] : b; // a lo largo de la pared elegida, alejándose de V
+  const C = [V[0] + r * w[0], V[1] + r * w[1]];
+  const Q = [V[0] + 2 * r * w[0], V[1] + 2 * r * w[1]];
+  const dir = sobreEntrada ? a : b;
+  const n = [-dir[1], dir[0]]; // el material queda a la izquierda del recorrido
+  const [S, E] = sobreEntrada ? [Q, V] : [V, Q];
+  const t1 = Math.atan2(S[1] - C[1], S[0] - C[0]);
+  const tn = Math.atan2(n[1], n[0]);
+  const sentido = Math.sin(tn - t1) >= 0 ? 1 : -1;
+  const out = [];
+  for (let i = 0; i <= 2 * pasos; i++) {
+    const t = t1 + (sentido * Math.PI * i) / (2 * pasos);
+    out.push(i === 0 ? S : i === 2 * pasos ? E : [C[0] + r * Math.cos(t), C[1] + r * Math.sin(t)]);
   }
   return out;
 }

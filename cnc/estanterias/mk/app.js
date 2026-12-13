@@ -3,7 +3,7 @@
 import { MATERIALES, FRESADORAS, materialesCNC, formatosCNC, euros, notaGrosor } from '../../../comun/materiales.js';
 import { prepararUnidades } from '../../../comun/unidades.js';
 import { colocar } from '../../../cajas/nesting.js';
-import { piezas as piezasMueble, bloques, validar, ensamblar, huecos, medidaTrasera, refuerzos, zBaldas } from './geometria.js';
+import { piezas as piezasMueble, bloques, validar, ensamblar, huecos, medidaTrasera, refuerzos, zBaldas, piezasPrueba } from './geometria.js';
 import { prepararVentana } from '../../../comun/ventana.js';
 import { aspectoDe } from '../../../comun/materiales.js';
 import { CAPAS, capasDe, construirDibujo, corteFinal, aSVG, aDXF } from '../../uniones/exportar.js';
@@ -73,7 +73,7 @@ function leer() {
     rebajeFrontal: n('rebajeFrontal') || 0, rebajeFondo: n('rebajeFondo') || 0,
     altoRefuerzo: n('altoRefuerzo'), trasera: n('trasera') || 5,
     pestanas: Math.max(2, Math.min(8, Math.round(n('pestanas')) || 4)), pocket: n('pocket') || 0,
-    esquina: f.elements.esquina.value,
+    esquina: f.elements.esquina.value, hacia: f.elements.hacia.value,
     material: MATERIALES.find((m) => m.id === f.elements.material.value) ?? null,
     maquina: FRESADORAS[f.elements.maquina.value] ?? FRESADORAS.teccam,
     margen: Math.max(0, n('margen') || 0),
@@ -153,9 +153,14 @@ function calcular() {
     ? `Altura libre entre baldas: ${fmt(hs[0])} mm (${cfg.huecos} hueco${cfg.huecos > 1 ? 's' : ''}, ${cfg.huecos - 1} balda${cfg.huecos === 2 ? '' : 's'}).`
     : `Alturas libres de abajo arriba. La de arriba es lo que queda hasta el techo: ${fmt(hs.at(-1))} mm.`;
   $('notaGrosor').textContent = cfg.material ? notaGrosor(cfg.material, cfg.grosor) : 'Mide el tablero con el calibre y pon lo que dé.';
-  $('notaEsquina').textContent = cfg.esquina === 'dog'
-    ? 'Las esquinas interiores (mortajas, muescas, raíz de las lengüetas y rebajes) se vacían en diagonal con la fresa: las piezas entran hasta el fondo.'
-    : `Sin vaciar: la fresa deja las esquinas redondas (radio ${fmt(cfg.fresa / 2)} mm). Habría que añadir los dog-bones en Cut2D.`;
+  $('campoHacia').hidden = cfg.esquina !== 'tbone';
+  $('notaEsquina').textContent = {
+    dog: 'Las esquinas interiores (mortajas, muescas, raíz de las lengüetas y rebajes) se vacían en diagonal con la fresa: las piezas entran hasta el fondo.',
+    tbone: cfg.hacia === 'lados'
+      ? 'T-bone hacia los lados: el círculo va sobre la pared corta de cada esquina (los costados de muescas y lengüetas, los extremos de las mortajas).'
+      : 'T-bone hacia el fondo: el círculo va sobre la pared larga de cada esquina (el fondo de muescas, el canto junto a las lengüetas, los lados largos de las mortajas).',
+    nada: `Sin vaciar: la fresa deja las esquinas redondas (radio ${fmt(cfg.fresa / 2)} mm). Habría que añadir los dog-bones en Cut2D.`,
+  }[cfg.esquina];
 
   const sep = cfg.separacion;
   if (sep < cfg.fresa + 1) mensajes.push({ tipo: 'aviso', texto: `Separación de ${fmt(sep)} mm: con fresa de ${fmt(cfg.fresa)} mm la herramienta toca la pieza de al lado. Pon al menos ${fmt(cfg.fresa + 2)} mm.` });
@@ -191,10 +196,20 @@ function calcular() {
     }
   }
 
-  if (!hayError && !mensajes.length) mensajes.push({ tipo: 'ok', texto: 'Pulsa un bloque de piezas para girarlo 90°: los demás se recolocan.' });
+  // Prueba de ajuste: mortajas con cada holgura y una lengüeta, en un trabajo pequeño.
+  let prueba = null;
+  if (!hayError && cfg.grosor > 0 && cfg.fresa > 0) {
+    const [peine, tira] = piezasPrueba(cfg);
+    const m = 10, s2 = Math.max(sep, cfg.fresa + 4);
+    const colocadas = [{ pieza: peine, x: m, y: m, girada: false }, { pieza: tira, x: m, y: m + peine.h + s2, girada: false }];
+    prueba = construirDibujo({ ancho: peine.w + 2 * m, alto: peine.h + s2 + tira.h + 2 * m }, colocadas);
+    prueba.esPrueba = true;
+  }
+
+  if (!hayError && !mensajes.length) mensajes.push({ tipo: 'ok', texto: 'Pulsa un bloque de piezas para girarlo 90°: los demás se recolocan. Antes de cortar, corta la prueba de ajuste.' });
   $('mensajes').innerHTML = mensajes.map((m) => `<li class="${m.tipo}">${m.texto}</li>`).join('');
 
-  ultimo = { cfg, dibujos, piezas, plancha, error: hayError };
+  ultimo = { cfg, dibujos, prueba, piezas, plancha, error: hayError };
   if (visor) mostrar3D({ encuadrar: false });
   pintar();
   resumen(cfg, piezas, plancha, dibujos.length);
@@ -307,6 +322,7 @@ function tabla(cfg, piezas) {
 function nombreArchivo(ext) {
   const c = ultimo.cfg;
   const n = ultimo.dibujos.length;
+  if (vista === 'prueba') return `estanteria-mk-prueba-ajuste-${fmt(c.grosor)}mm-fresa${fmt(c.fresa)}.${ext}`.replace(/,/g, '_');
   return `estanteria-mk-${c.alto}x${c.ancho}x${c.fondo}-${c.huecos}huecos${n > 1 ? `-plancha${hoja + 1}de${n}` : ''}.${ext}`;
 }
 
@@ -349,12 +365,79 @@ new ResizeObserver(() => {
 
 // --- Vista 3D (three.js solo se descarga si alguien la abre) ------------------------
 
-let visor = null, cargando = null;
+let visor = null, cargando = null, THREE = null, cotas = null;
 function mostrar3D(op) {
   if (!visor || !ultimo) return;
   const c = ultimo.cfg;
   visor.mostrar(ultimo.error ? [] : ensamblar(c).map((p) => (p.color ? p : { ...p, acabado: aspectoDe(c.material) })), op);
+  ponerCotas();
   visor.despiece($('despiece').value);
+}
+
+// --- Cotas en el 3D: medidas generales y altura libre de cada hueco --------------------
+
+function etiqueta(texto, alto) {
+  const lienzo = document.createElement('canvas');
+  const px = 64;
+  const ctx = lienzo.getContext('2d');
+  ctx.font = `600 ${px}px "IBM Plex Mono", monospace`;
+  const w = Math.ceil(ctx.measureText(texto).width) + px * 0.6;
+  lienzo.width = w; lienzo.height = px * 1.4;
+  ctx.font = `600 ${px}px "IBM Plex Mono", monospace`;
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+  ctx.fillStyle = '#ff2e93'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(texto, lienzo.width / 2, lienzo.height / 2 + px * 0.04);
+  const tex = new THREE.CanvasTexture(lienzo);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set((alto * lienzo.width) / lienzo.height, alto, 1);
+  sp.renderOrder = 10;
+  return sp;
+}
+
+/** Cota de a a b (puntos [x, y, z]) con sus topes; el texto en medio. tope: hacia dónde van las rayitas. */
+function cota(g, a, b, texto, tope, alto) {
+  const mat = new THREE.LineBasicMaterial({ color: '#ff2e93', depthTest: false });
+  const v = (p) => new THREE.Vector3(...p);
+  const pts = [v(a), v(b)];
+  for (const p of [a, b]) pts.push(v(p).addScaledVector(v(tope), -1), v(p).addScaledVector(v(tope), 1));
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const linea = new THREE.LineSegments(geo, mat);
+  linea.renderOrder = 9;
+  g.add(linea);
+  const e = etiqueta(texto, alto);
+  e.position.copy(v(a).add(v(b)).multiplyScalar(0.5));
+  g.add(e);
+}
+
+function ponerCotas() {
+  if (!THREE || !visor?.escena) return;
+  if (cotas) {
+    visor.escena.remove(cotas);
+    cotas.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+    cotas = null;
+  }
+  if (!ultimo || ultimo.error || !$('verCotas').checked) return;
+  const { alto: A, ancho: W, fondo: F, grosor: e } = ultimo.cfg;
+  const grande = Math.max(A, W, F);
+  const off = grande * 0.07, t = grande * 0.012, letra = grande * 0.036;
+  const g = new THREE.Group();
+  // alto: a la izquierda, por delante
+  cota(g, [-off, 0, 0], [-off, 0, A], fmt(A), [t, 0, 0], letra);
+  // ancho: arriba, por delante
+  cota(g, [0, -off, A], [W, -off, A], fmt(W), [0, t, 0], letra);
+  // fondo: arriba, a la derecha
+  cota(g, [W + off, 0, A], [W + off, F, A], fmt(F), [t, 0, 0], letra);
+  // huecos: altura libre de cada uno, a la derecha del frente
+  const hs = huecos(ultimo.cfg);
+  let z = e;
+  for (const h of hs) {
+    cota(g, [W + off * 0.6, 0, z], [W + off * 0.6, 0, z + h], fmt(h), [t * 0.8, 0, 0], letra * 0.9);
+    z += h + e;
+  }
+  cotas = g;
+  cotas.visible = Number($('despiece').value) === 0;
+  visor.escena.add(cotas);
 }
 function abrir3D() {
   if (cargando) return cargando;
@@ -363,6 +446,7 @@ function abrir3D() {
     $('abrir3d').remove();
     try {
       const { crearVisor } = await import('../../../comun/visor3d.js');
+      THREE = await import('three');
       visor = crearVisor(contenedor, { fondo: '#f2f2ee' });
     } catch (e) {
       contenedor.innerHTML = '<p class="visor3d-aviso">No se ha podido cargar la vista 3D.</p>';
@@ -381,7 +465,7 @@ async function ampliar3D(amplia) {
   $('ampliar3d').setAttribute('aria-expanded', String(amplia));
   $('ampliar3d').innerHTML = amplia ? `${ICONO_REDUCIR} Reducir` : `${ICONO_AMPLIAR} Ampliar`;
   if (amplia) await abrir3D();
-  else if (Number($('despiece').value) > 0) { $('despiece').value = 0; visor?.despiece(0); }
+  else if (Number($('despiece').value) > 0) { $('despiece').value = 0; if (cotas) cotas.visible = true; visor?.despiece(0); }
   requestAnimationFrame(() => visor?.encuadrar());
 }
 const ventana = prepararVentana($('ventana3d'), {
@@ -395,13 +479,25 @@ const ventana = prepararVentana($('ventana3d'), {
 $('minimizar3d').addEventListener('click', () => ventana.minimizar(!$('ventana3d').classList.contains('minima')));
 $('abrir3d').addEventListener('click', abrir3D);
 $('ampliar3d').addEventListener('click', () => ampliar3D(!$('ventana3d').classList.contains('amplia')));
-$('despiece').addEventListener('input', (e) => visor?.despiece(e.target.value));
+$('despiece').addEventListener('input', (e) => {
+  if (cotas) cotas.visible = Number(e.target.value) === 0;
+  visor?.despiece(e.target.value);
+});
+$('verCotas').addEventListener('change', () => { ponerCotas(); visor?.despiece($('despiece').value); });
 $('encuadrar').addEventListener('click', () => visor?.encuadrar());
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && $('ventana3d').classList.contains('amplia')) ampliar3D(false);
 });
 
 // --- Eventos -------------------------------------------------------------------------
+
+for (const b of document.querySelectorAll('.pestana-vista')) {
+  b.addEventListener('click', () => {
+    vista = b.dataset.vista;
+    for (const o of document.querySelectorAll('.pestana-vista')) o.setAttribute('aria-pressed', String(o === b));
+    pintar();
+  });
+}
 
 
 // Nesting en directo: al pulsar una pieza se gira 90° y se queda así; las demás se recolocan.

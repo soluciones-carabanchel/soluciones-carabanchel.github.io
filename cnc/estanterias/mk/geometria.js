@@ -24,7 +24,7 @@ export const PARAMETROS = {
   huecos: 5, modo: 'iguales', alturas: [],
   rebajeFondo: 8.25, rebajeFrontal: 20, altoRefuerzo: 80,
   pestanas: 4, pocket: 8, fresa: 6, holgura: 0.25,
-  esquina: 'dog', trasera: 5,
+  esquina: 'dog', hacia: 'fondo', trasera: 5,
 };
 
 /** Alturas libres de cada hueco, de abajo arriba; la última es lo que queda. */
@@ -244,7 +244,9 @@ function bloque(g, cfg, r) {
   const formas = g.map(([{ f }, dx, dy]) => moverForma(f, dx, dy));
   const union = unir(formas.map((f) => ({ contorno: f.contorno, agujeros: f.agujeros })), { puente: D + 1e-6 });
   const env = caja(formas.map((f) => f.contorno));
-  const conDog = (pol) => (cfg.esquina === 'dog' ? dogbones(pol, r) : pol);
+  const tipo = cfg.esquina === 'tbone' ? (cfg.hacia === 'lados' ? 'lados' : 'fondo') : 'dog';
+  const vaciar = cfg.esquina !== 'nada';
+  const conDog = (pol) => (vaciar ? dogbones(pol, r, { tipo }) : pol);
   const exterior = union[0];
   // cajeados: vaciar solo las esquinas que caen dentro de la pieza (no las que sobresalen)
   const cajeados = formas.flatMap((f, i) => {
@@ -252,7 +254,7 @@ function bloque(g, cfg, r) {
     const dentroPieza = ([x, y]) => x > cb.x0 + 1e-6 && x < cb.x1 - 1e-6 && y > cb.y0 + 1e-6 && y < cb.y1 - 1e-6;
     return f.cajeados.map((c) => {
       const pts = area(c.pts) > 0 ? invertir(c.pts) : c.pts; // el hueco a la derecha
-      return { prof: c.prof, pts: cfg.esquina === 'dog' ? dogbones(pts, r, { solo: dentroPieza }) : pts };
+      return { prof: c.prof, pts: vaciar ? dogbones(pts, r, { solo: dentroPieza, tipo }) : pts };
     });
   });
   // corte en la línea: por el centro de cada hueco entre dos piezas, sobresaliendo un diámetro
@@ -300,6 +302,45 @@ function bloque(g, cfg, r) {
   };
 }
 
+// --- Prueba de ajuste ----------------------------------------------------------------
+
+export const HOLGURAS_PRUEBA = [0, 0.15, 0.25, 0.35, 0.5];
+
+/**
+ * Prueba de ajuste antes de cortar el mueble: un trozo de lateral con una mortaja por
+ * holgura (como las de las baldas: crecen h por cada lado) y una lengüeta de balda sin
+ * holgura para probarlas. La holgura de cada mortaja va grabada debajo. Lo mismo vale
+ * para las esquinas de dedos, que crecen igual. Devuelve dos bloques listos para colocar.
+ */
+export function piezasPrueba(cfg) {
+  const { grosor: e, fresa: D } = cfg;
+  const r = D / 2;
+  const hMax = Math.max(...HOLGURAS_PRUEBA);
+  const L = 40; // largo de la lengüeta de prueba
+  const g = Math.max(15, 2 * D); // material entre mortajas
+  const paso = L + 2 * hMax + g;
+  const W = g + paso * HOLGURAS_PRUEBA.length;
+  const y0 = 12;
+  const fondo = y0 + e + 2 * hMax;
+  const H = fondo + 22;
+  const centros = [];
+  const agujeros = HOLGURAS_PRUEBA.map((hh, i) => {
+    const x = g + i * paso + hMax - hh, y = y0 + hMax - hh;
+    centros.push({ x: x + L / 2 + hh, holgura: hh });
+    return invertir(rect(x, y, x + L + 2 * hh, y + e + 2 * hh));
+  });
+  const peine = bloque([[{ q: { clave: 'PRUEBA', w: W, h: H }, f: { contorno: rect(0, 0, W, H), agujeros, cajeados: [] } }, 0, 0]], cfg, r);
+  // lengüeta: un trozo de balda con la lengüeta saliendo e mm (lo que atraviesa el lateral)
+  const bw = L + 2 * Math.max(20, 2 * D), bh = 50;
+  const xl = (bw - L) / 2;
+  const contorno = [[0, e], [xl, e], [xl, 0], [xl + L, 0], [xl + L, e], [bw, e], [bw, e + bh], [0, e + bh]];
+  const tira = bloque([[{ q: { clave: 'LENGÜETA', w: bw, h: e + bh }, f: { contorno, agujeros: [], cajeados: [] } }, 0, 0]], cfg, r);
+  return [
+    { ...peine, nombre: 'PRUEBA', rotulos: [], centros, fondo, prueba: true },
+    { ...tira, nombre: 'LENGÜETA', rotulos: [], prueba: true },
+  ];
+}
+
 /** Avisos y errores de los parámetros. */
 export function validar(cfg) {
   const m = [];
@@ -312,7 +353,7 @@ export function validar(cfg) {
     hs.slice(1).forEach((v, i) => { if (v < hr) m.push({ tipo: 'aviso', texto: `El hueco ${i + 2} (${fmt(v)} mm) es más bajo que el refuerzo.` }); });
   }
   const s = F / (2 * N - 1);
-  if (cfg.esquina === 'dog' && s < 2 * Math.SQRT2 * (D / 2) + 1) m.push({ tipo: 'aviso', texto: `Con ${N} pestañas cada tramo mide ${fmt(s)} mm: con fresa de ${fmt(D)} mm los dog-bones se pisan. Pon menos pestañas.` });
+  if (cfg.esquina !== 'nada' && s < 2 * Math.SQRT2 * (D / 2) + 1) m.push({ tipo: 'aviso', texto: `Con ${N} pestañas cada tramo mide ${fmt(s)} mm: con fresa de ${fmt(D)} mm los dog-bones se pisan. Pon menos pestañas.` });
   if (e + 2 * h < 2 * Math.SQRT2 * (D / 2)) m.push({ tipo: 'aviso', texto: `Las mortajas de ${fmt(e + 2 * h)} mm son estrechas para los dog-bones de una fresa de ${fmt(D)} mm.` });
   const b = balda(cfg);
   if (b.lenguetas < 2) m.push({ tipo: 'aviso', texto: `Las baldas solo tienen ${b.lenguetas} lengüeta${b.lenguetas === 1 ? '' : 's'} por lado: revisa los rebajes o las pestañas.` });

@@ -99,11 +99,19 @@
               <option value="8">Ø 8 mm</option>
               <option value="12">Ø 12 mm</option>
             </select></label>
-            <div class="esquinas dos-op separado" role="radiogroup" aria-label="Esquinas interiores">
+            <div class="esquinas separado" role="radiogroup" aria-label="Esquinas interiores">
               <label><input type="radio" name="esquina" value="dog" checked>
                 <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 2v20a5 5 0 0 0 7 7h10a5 5 0 0 0 7-7V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Dog-bone</label>
+              <label><input type="radio" name="esquina" value="tbone">
+                <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 2v24a4 4 0 0 0 8 0h8a4 4 0 0 0 8 0V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>T-bone</label>
               <label><input type="radio" name="esquina" value="nada">
                 <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 2v22a5 5 0 0 0 5 5h14a5 5 0 0 0 5-5V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Sin vaciar</label>
+            </div>
+            <div class="esquinas hacia" id="campoHacia" role="radiogroup" aria-label="Hacia dónde vacía el T-bone" hidden>
+              <label><input type="radio" name="hacia" value="fondo" checked>
+                <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 2v24a4 4 0 0 0 8 0h8a4 4 0 0 0 8 0V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Hacia el fondo</label>
+              <label><input type="radio" name="hacia" value="lados">
+                <svg viewBox="0 0 40 34" aria-hidden="true"><path d="M12 2v20a4 4 0 0 0 0 8h16a4 4 0 0 0 0-8V2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Hacia los lados</label>
             </div>
             <small class="nota-campo" id="notaEsquina"></small>
           </fieldset>
@@ -130,7 +138,7 @@
       </section>
 
       <section class="zona salida" aria-live="polite">
-        <div class="zona-cab"><span>2 · Planchas</span><span id="cabPlano"><span>lo que se descarga</span><button type="button" class="cab-boton" id="soltarGiros" hidden>Soltar giros</button></span></div>
+        <div class="zona-cab"><span>2 · <button type="button" class="pestana-vista" data-vista="plancha" aria-pressed="true">Planchas</button> <button type="button" class="pestana-vista" data-vista="prueba" aria-pressed="false">Prueba de ajuste</button></span><span id="cabPlano"><span>lo que se descarga</span><button type="button" class="cab-boton" id="soltarGiros" hidden>Soltar giros</button></span></div>
         <div class="visor">
           <ul class="mensajes" id="mensajes"></ul>
           <div class="lienzo"><div id="plano" class="planchas" aria-label="Plano de piezas"></div></div>
@@ -146,6 +154,7 @@
             </div>
             <div class="controles3d">
               <label>Despiece <input type="range" id="despiece" min="0" max="1" step="0.01" value="0"></label>
+              <label class="check"><input type="checkbox" id="verCotas" checked> Cotas</label>
               <button class="boton secundario mini" type="button" id="encuadrar">Encuadrar</button>
               <span>Arrastra para girar · rueda o pellizco para acercar</span>
             </div>
@@ -166,9 +175,10 @@
         <summary>Cómo usar el archivo en el FabLab</summary>
         <ol>
           <li><b>Mide el tablero</b> con el calibre en varios puntos y pon el grosor real. El contrachapado casi nunca mide lo que dice.</li>
+          <li><b>Corta primero la prueba de ajuste</b> (pestaña «Prueba de ajuste», mismo tablero y misma fresa). Mete la lengüeta en cada mortaja (cada una lleva grabada su holgura a cada lado) y pon en «Holgura / lado» la que entra justa a mano. Vale también para las esquinas de dedos. En el FabLab se parte de 0,25 mm.</li>
           <li><b>Descarga un DXF por plancha</b> e impórtalo en Cut2D. El origen es la esquina de abajo a la izquierda; el contorno del tablero va en la capa <b>Tablero</b>.</li>
           <li>Capas: <b>Pocket - 8mm</b> (rebaje trasero de laterales, techo y suelo, en la cara que se ve en el plano), <b>Corte Interior</b> (mortajas de las baldas y huecos entre lengüetas), <b>Corte en la linea</b> (separa las piezas juntas), <b>Corte Exterior</b> y <b>Final</b> (retal). Corta en ese orden.</li>
-          <li>Las esquinas interiores ya llevan dog-bones: no hace falta añadirlos en Cut2D. Usa en Cut2D <b>la misma fresa</b> que aquí.</li>
+          <li>Las esquinas interiores ya llevan dog-bones o T-bones (según «Fresa y esquinas»): no hace falta añadirlos en Cut2D. Usa en Cut2D <b>la misma fresa</b> que aquí.</li>
           <li>El rebaje va en la cara de dentro: los dos laterales salen en espejo. Al montar, el rebaje de cada lateral mira hacia dentro y hacia atrás.</li>
           <li>La <b>trasera</b> se corta aparte, con la medida de la tabla, y se mete al final en el rebaje.</li>
           <li>La máquina la pone en marcha siempre un maestro de taller.</li>
