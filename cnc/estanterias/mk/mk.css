@@ -1,0 +1,9 @@
+/* Estantería MK: solo lo propio. Lo de las planchas y las esquinas viene de uniones.css. */
+.esquinas.dos-op { grid-template-columns: 1fr 1fr; }
+.opciones-modo { display: grid; grid-template-columns: 1fr 1fr; border: var(--raya); }
+.opciones-modo label { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; font-size: 13px; cursor: pointer; }
+.opciones-modo label + label { border-left: var(--raya); }
+.opciones-modo input { position: absolute; opacity: 0; pointer-events: none; }
+.opciones-modo label:has(input:checked) { background: var(--acento); }
+.opciones-modo label:has(input:focus-visible) { outline: 3px solid var(--acento); outline-offset: -3px; }
+.lista-huecos:empty { display: none; }

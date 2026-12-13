@@ -220,10 +220,11 @@ function svgPlancha(d, i, w, h) {
     s += `<text x="${rx + d.retal.ancho / 2}" y="${ry + d.retal.alto / 2}" font-size="${Math.min(tam, 40)}" text-anchor="middle" dominant-baseline="middle" fill="#888" font-family="IBM Plex Mono, monospace">RETAL ${Math.round(d.retal.ancho)} × ${Math.round(d.retal.alto)}</text>`;
   }
   for (const e of d.entidades) {
+    if (e.capa === 'tablero') continue;
     const c = CAPAS[e.capa];
     const discontinua = e.capa === 'final' ? ' stroke-dasharray="8 5"' : '';
     const pz = e.pieza && !d.esPrueba ? ` class="pieza" data-pieza="${e.pieza}"` : '';
-    const relleno = e.capa === 'pasante' ? 'rgba(0,160,200,.18)' : e.cerrada ? '#fff' : 'none';
+    const relleno = e.capa === 'pasante' || e.capa === 'cajeado' ? 'rgba(0,160,200,.18)' : e.cerrada ? '#fff' : 'none';
     const raton = e.pieza ? '' : ' pointer-events="none"';
     s += `<path${pz}${raton} d="${camino(e)}" fill="${relleno}" stroke="${c.color}" stroke-width="1.4" vector-effect="non-scaling-stroke"${discontinua}/>`;
   }
