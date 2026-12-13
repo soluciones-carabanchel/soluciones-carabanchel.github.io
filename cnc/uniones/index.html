@@ -119,6 +119,8 @@
               <label>Separación <span class="unidad"><input type="number" name="separacion" value="10" min="0" max="100" step="1" inputmode="decimal"></span></label>
             </div>
             <small class="nota-campo">Separación: hueco entre piezas. Tiene que ser mayor que la fresa para que pase entre dos piezas sin tocarlas.</small>
+            <label class="separado">Juntar piezas iguales de <span class="unidad" data-unidad="en"><input type="number" name="grupo" value="1" min="1" max="10" step="1" inputmode="numeric"></span></label>
+            <small class="nota-campo">Con 2 o más, las piezas iguales van pegadas: una pasada de la fresa por el centro del hueco (CORTE_EN_LINEA) separa dos piezas, y las ranuras enfrentadas se vacían juntas.</small>
             <label class="check separado"><input type="checkbox" name="final" checked> Corte final para guardar el retal</label>
             <label class="check"><input type="checkbox" name="grabar"> Grabar el nombre de cada pieza</label>
           </fieldset>
@@ -165,7 +167,7 @@
           <li><b>Mide el tablero</b> con el calibre en varios puntos y pon el grosor real. El contrachapado casi nunca mide lo que dice.</li>
           <li><b>Corta primero la prueba de ajuste</b> (pestaña «Prueba de ajuste», mismo tablero y misma fresa). Prueba la tira en cada ranura (cada una lleva grabada su holgura a cada lado) y pon en «Holgura / lado» la que entra justa a mano. En el FabLab se parte de 0,25 mm.</li>
           <li><b>Descarga el DXF</b> e impórtalo en Cut2D. Define el trabajo con el tamaño de la plancha: el origen del archivo es la esquina de abajo a la izquierda.</li>
-          <li>Cada capa es un tipo de trayectoria: <b>CORTE_EXTERIOR</b> (perfil por fuera), <b>FINAL</b> (corte recto que separa el retal para guardarlo) y, si lo marcas, <b>GRABADO</b>. Las esquinas ya vienen vaciadas: no hace falta añadir dog-bones en Cut2D.</li>
+          <li>Cada capa es un tipo de trayectoria: <b>CAJEADO_PASANTE</b> (las ranuras, como cajeado que atraviesa el tablero), <b>CORTE_EN_LINEA</b> (fresa centrada en la línea, si juntas piezas), <b>CORTE_EXTERIOR</b> (perfil por fuera), <b>FINAL</b> (corte recto que separa el retal para guardarlo) y, si lo marcas, <b>GRABADO</b>. Las esquinas ya vienen vaciadas: no hace falta añadir dog-bones en Cut2D. Corta en ese orden: primero los cajeados y las líneas, al final el exterior.</li>
           <li>Usa en Cut2D <b>la misma fresa</b> que has puesto aquí. Con otra, los vaciados de las esquinas no encajan.</li>
           <li>La máquina la pone en marcha siempre un maestro de taller.</li>
         </ol>

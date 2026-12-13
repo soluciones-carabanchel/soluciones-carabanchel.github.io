@@ -4,7 +4,9 @@
 // Capas acordadas con el FabLab:
 //   CORTE_EXTERIOR  perfil por fuera de la pieza
 //   CORTE_INTERIOR  perfil por dentro (agujeros)
-//   CAJEADO_<n>MM   cajeado (pocket); una capa por profundidad
+//   CAJEADO_PASANTE cajeado (pocket) que atraviesa el tablero: las ranuras
+//   CAJEADO_<n>MM   cajeado (pocket) no pasante; una capa por profundidad
+//   CORTE_EN_LINEA  corte con la fresa centrada en la línea: separa dos piezas juntas de una pasada
 //   TALADROS        taladros
 //   FINAL           corte recto para separar el retal que sobra y guardarlo
 //   GRABADO         líneas de grabado (se usa poco)
@@ -14,7 +16,9 @@ import { textoATrazos } from '../../comun/fuente-trazo.js';
 export const CAPAS = {
   exterior: { dxf: 'CORTE_EXTERIOR', color: '#00c000', aci: 3, nombre: 'Corte exterior' },
   interior: { dxf: 'CORTE_INTERIOR', color: '#0000ff', aci: 5, nombre: 'Corte interior' },
+  pasante: { dxf: 'CAJEADO_PASANTE', color: '#00a0c8', aci: 4, nombre: 'Cajeado pasante' },
   cajeado: { dxf: 'CAJEADO', color: '#00b5b5', aci: 4, nombre: 'Cajeado' },
+  enlinea: { dxf: 'CORTE_EN_LINEA', color: '#b000b0', aci: 6, nombre: 'Corte en línea' },
   taladros: { dxf: 'TALADROS', color: '#ff8000', aci: 30, nombre: 'Taladros' },
   final: { dxf: 'FINAL', color: '#808080', aci: 8, nombre: 'Final (retal)' },
   grabado: { dxf: 'GRABADO', color: '#ff0000', aci: 1, nombre: 'Grabado' },
@@ -34,10 +38,19 @@ export function construirDibujo(plancha, colocadas, opciones = {}) {
   for (const { pieza: p, x, y, girada } of colocadas) {
     // girada: 90° en sentido horario (la pieza queda de alto p.w y ancho p.h)
     const tr = girada ? ([px, py]) => [x + (p.h - py), y + px] : ([px, py]) => [x + px, y + py];
-    entidades.push({ capa: 'exterior', pts: p.contorno.map(tr), cerrada: true, pieza: p.nombre });
+    // Para la fresadora: perímetro (perfil) + ranuras como cajeado pasante + cortes en línea.
+    entidades.push({ capa: 'exterior', pts: (p.perfil ?? p.contorno).map(tr), cerrada: true, pieza: p.nombre });
     for (const a of p.agujeros ?? []) entidades.push({ capa: 'interior', pts: a.map(tr), cerrada: true });
+    for (const b of p.bolsillos ?? []) entidades.push({ capa: 'pasante', pts: b.map(tr), cerrada: true });
+    for (const l of p.lineas ?? []) entidades.push({ capa: 'enlinea', pts: l.map(tr), cerrada: false });
     const w = girada ? p.h : p.w, h = girada ? p.w : p.h;
-    cajas.push({ nombre: p.nombre, x, y, w, h, girada });
+    // rótulos de cada pieza del grupo (en pantalla y, si se pide, grabados)
+    const etiquetas = (p.miembros ?? [{ nombre: p.nombre, y: 0, h: p.h, girada: false }]).map((m) => {
+      const yy = m.y + m.h * (m.girada ? 0.25 : 0.75); // en la mitad sin ranuras
+      const [ex, ey] = tr([p.w / 2, yy]);
+      return { nombre: m.nombre, x: ex, y: ey, tam: Math.min(m.h, p.w) / 5, py: yy, ph: m.h };
+    });
+    cajas.push({ nombre: p.nombre, x, y, w, h, girada, etiquetas });
     if (p.centros) {
       // holguras de la pieza de prueba, grabadas bajo cada ranura
       for (const c of p.centros) {
@@ -46,8 +59,10 @@ export function construirDibujo(plancha, colocadas, opciones = {}) {
       }
     } else if (opciones.grabarNombres) {
       // nombre en la mitad sin ranuras (abajo en la pieza)
-      const tam = Math.min(10, p.h / 6);
-      for (const tr2 of textoATrazos(p.nombre, p.w / 6 + 10, p.h * 0.75, tam)) entidades.push({ capa: 'grabado', pts: tr2.map(tr), cerrada: false });
+      for (const et of cajas.at(-1).etiquetas) {
+        const tam = Math.min(10, et.ph / 6);
+        for (const tr2 of textoATrazos(et.nombre, p.w / 6 + 10, et.py, tam)) entidades.push({ capa: 'grabado', pts: tr2.map(tr), cerrada: false });
+      }
     }
   }
   const f = opciones.final;
@@ -119,7 +134,7 @@ export function aDXF(d) {
 
   g(0, 'SECTION'); g(2, 'ENTITIES');
   // Orden pensado para la máquina: grabado, interiores, exteriores y, al final, el corte del retal.
-  for (const k of ['grabado', 'taladros', 'cajeado', 'interior', 'exterior', 'final']) {
+  for (const k of ['grabado', 'taladros', 'cajeado', 'pasante', 'interior', 'enlinea', 'exterior', 'final']) {
     for (const e of d.entidades.filter((x) => x.capa === k)) {
       const capa = CAPAS[k].dxf;
       g(0, 'POLYLINE'); g(8, capa); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, e.cerrada ? 1 : 0);

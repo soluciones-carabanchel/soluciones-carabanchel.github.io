@@ -2,7 +2,7 @@
 import { MATERIALES, FRESADORAS, materialesCNC, formatosPara, euros, notaGrosor } from '../../comun/materiales.js';
 import { prepararUnidades } from '../../comun/unidades.js';
 import { colocar } from '../../cajas/nesting.js';
-import { piezasCruz, piezasPrueba, validar, ensamblarCruz, HOLGURAS_PRUEBA } from './geometria.js';
+import { piezasCruz, piezasPrueba, validar, ensamblarCruz, bloquesCNC, HOLGURAS_PRUEBA } from './geometria.js';
 import { prepararVentana } from '../../comun/ventana.js';
 import { aspectoDe } from '../../comun/materiales.js';
 import { CAPAS, construirDibujo, corteFinal, aSVG, aDXF } from './exportar.js';
@@ -61,6 +61,7 @@ function leer() {
     maquina: FRESADORAS[f.elements.maquina.value] ?? FRESADORAS.teccam,
     margen: Math.max(0, n('margen') || 0),
     separacion: Math.max(0, n('separacion') || 0),
+    grupo: Math.max(1, Math.min(10, Math.round(n('grupo')) || 1)),
     veta: f.elements.veta.value,
     final: f.elements.final.checked, grabar: f.elements.grabar.checked,
   };
@@ -115,8 +116,9 @@ function calcular() {
   let dibujo = null, plancha = null, piezas = [];
   if (!hayError) {
     const giro = { auto: undefined, largo: 'no', ancho: 'si' }[cfg.veta];
-    piezas = piezasCruz(cfg).map((p) => ({ ...p, giro: girosFijados[p.nombre] ?? giro }));
-    const r = elegirPlancha(cfg, piezas, sep);
+    piezas = piezasCruz(cfg);
+    const bloques = bloquesCNC(piezas, cfg).map((b) => ({ ...b, giro: girosFijados[b.nombre] ?? giro }));
+    const r = elegirPlancha(cfg, bloques, sep);
     plancha = r.plancha;
     if (!plancha || !r.res) {
       mensajes.push({ tipo: 'error', texto: 'Este material no se vende en un formato que entre en la fresadora.' });
@@ -191,13 +193,14 @@ function pintar() {
     const c = CAPAS[e.capa];
     const discontinua = e.capa === 'final' ? ' stroke-dasharray="8 5"' : '';
     const pz = e.pieza && !d.esPrueba ? ` class="pieza" data-pieza="${e.pieza}"` : '';
-    s += `<path${pz} d="${camino(e)}" fill="${e.cerrada ? '#fff' : 'none'}" stroke="${c.color}" stroke-width="1.4" vector-effect="non-scaling-stroke"${discontinua}/>`;
+    const relleno = e.capa === 'pasante' ? '#d4eef7' : e.cerrada ? '#fff' : 'none';
+    const raton = e.pieza ? '' : ' pointer-events="none"';
+    s += `<path${pz}${raton} d="${camino(e)}" fill="${relleno}" stroke="${c.color}" stroke-width="1.4" vector-effect="non-scaling-stroke"${discontinua}/>`;
   }
   if (!d.esPrueba && !ultimo.cfg.grabar) {
-    for (const c of d.cajas) {
-      const tam = Math.min(c.w, c.h) / 5;
+    for (const c of d.cajas) for (const et of c.etiquetas) {
       const fija = c.nombre in girosFijados;
-      s += `<text x="${c.x + c.w / 2}" y="${c.y + c.h * 0.78}" font-size="${tam}" text-anchor="middle" dominant-baseline="middle" fill="${fija ? '#ff2e93' : '#bbb'}" font-family="IBM Plex Mono, monospace" pointer-events="none">${c.nombre}${fija ? ' ↻' : ''}</text>`;
+      s += `<text x="${et.x}" y="${et.y}" font-size="${et.tam}" text-anchor="middle" dominant-baseline="middle" fill="${fija ? '#ff2e93' : '#bbb'}" font-family="IBM Plex Mono, monospace" pointer-events="none">${et.nombre}${fija ? ' ↻' : ''}</text>`;
     }
   }
   svg.innerHTML = `<defs><pattern id="rayado" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#f3eee2"/><line x1="0" y1="0" x2="0" y2="12" stroke="#d8d0bd" stroke-width="4"/></pattern></defs>` + s;

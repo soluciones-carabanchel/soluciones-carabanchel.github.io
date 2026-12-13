@@ -74,10 +74,10 @@ export function piezasCruz(cfg) {
   const posX = repartir(largoX, nY); // dónde cruzan las tiras Y sobre cada tira X
   const posY = repartir(largoY, nX);
   for (let i = 0; i < nX; i++) {
-    piezas.push({ nombre: `X${String(i + 1).padStart(2, '0')}`, w: largoX, h: A, contorno: tiraConRanuras(largoX, A, posX, w, d, r, esquina) });
+    piezas.push({ nombre: `X${String(i + 1).padStart(2, '0')}`, w: largoX, h: A, contorno: tiraConRanuras(largoX, A, posX, w, d, r, esquina), ranuras: { centros: posX, ancho: w, fondo: d } });
   }
   for (let j = 0; j < nY; j++) {
-    piezas.push({ nombre: `Y${String(j + 1).padStart(2, '0')}`, w: largoY, h: A, contorno: tiraConRanuras(largoY, A, posY, w, d, r, esquina) });
+    piezas.push({ nombre: `Y${String(j + 1).padStart(2, '0')}`, w: largoY, h: A, contorno: tiraConRanuras(largoY, A, posY, w, d, r, esquina), ranuras: { centros: posY, ancho: w, fondo: d } });
   }
   return piezas;
 }
@@ -105,9 +105,12 @@ export function piezasPrueba({ grosor: t, fresa: D, esquina }) {
     pts.push(...ranura(x0, t + 2 * hh, fondo, r, esquina));
   });
   pts.push([L, 0], [L, A], [0, A]);
+  // Para la fresadora: perímetro recto y cada ranura como cajeado pasante, igual que en las piezas.
+  const e = margenBoca(D);
+  const bolsillos = HOLGURAS_PRUEBA.map((hh, i) => bolsilloAbierto(hueco + i * paso, t + 2 * hh, fondo, r, esquina, e));
   return [
-    { nombre: 'PRUEBA', w: L, h: A, contorno: pts, prueba: true, centros, fondo },
-    { nombre: 'TIRA', w: 80, h: 40, contorno: [[0, 0], [80, 0], [80, 40], [0, 40]], prueba: true },
+    { nombre: 'PRUEBA', w: L, h: A, contorno: pts, perfil: rect(L, A), bolsillos, lineas: [], prueba: true, centros, fondo },
+    { nombre: 'TIRA', w: 80, h: 40, contorno: rect(80, 40), perfil: rect(80, 40), bolsillos: [], lineas: [], prueba: true },
   ];
 }
 
@@ -130,6 +133,85 @@ export function ensamblarCruz(cfg) {
     // y de la pieza hacia arriba desde el suelo (ranuras abajo); el grosor crece hacia +X
     return { ...p, grosor: t, colocacion: { origen: [posX[i] - t / 2, 0, 0], u: [0, 1, 0], v: [0, 0, 1] }, despiece: [0, 0, 0] };
   });
+}
+
+const rect = (w, h) => [[0, 0], [w, 0], [w, h], [0, h]];
+
+/** Cuánto sale el cajeado de una ranura por fuera del canto, para que la boca quede limpia. */
+export const margenBoca = (D) => D / 2 + 1;
+
+/**
+ * Ranura como cajeado pasante (pocket): región cerrada que entra desde el canto y = 0
+ * hasta el fondo d, con las esquinas del fondo vaciadas, y que sobresale e por fuera del
+ * canto para que la fresa limpie bien la boca.
+ */
+export function bolsilloAbierto(x0, w, d, r, esquina, e) {
+  const fondo = ranura(x0, w, d, r, esquina).slice(1, -1);
+  return [[x0, -e], ...fondo, [x0 + w, -e]];
+}
+
+/** Dos ranuras enfrentadas en un solo cajeado de largo H, con las esquinas vaciadas en los dos fondos. */
+export function bolsilloDoble(x0, w, H, r, esquina) {
+  const fondo = ranura(x0, w, H, r, esquina).slice(1, -1);
+  const arriba = fondo.map(([x, y]) => [x, H - y]).reverse();
+  return [...fondo, ...arriba];
+}
+
+/**
+ * Prepara las piezas para la fresadora, sueltas o juntas en grupos de n iguales.
+ * En un grupo las piezas van una encima de otra, alternando el sentido: se juntan canto
+ * liso con canto liso y ranuras con ranuras. Entre dos piezas queda un hueco igual a la
+ * fresa, que se corta con una sola pasada por su centro (corte en línea); las ranuras
+ * enfrentadas forman un solo cajeado. El corte exterior rodea todo el grupo.
+ * Devuelve bloques { nombre, w, h, perfil, bolsillos, lineas, miembros: [{nombre, y, h}], contorno }.
+ */
+export function bloquesCNC(piezas, { fresa: D, esquina, grupo = 1 }) {
+  const r = D / 2, e = margenBoca(D);
+  const n = Math.max(1, Math.round(grupo) || 1);
+  // Solo se juntan piezas iguales (mismo largo y mismas ranuras).
+  const tipos = new Map();
+  for (const p of piezas) {
+    const clave = JSON.stringify([p.w, p.h, p.ranuras]);
+    if (!tipos.has(clave)) tipos.set(clave, []);
+    tipos.get(clave).push(p);
+  }
+  const bloques = [];
+  for (const lista of tipos.values()) {
+    for (let i = 0; i < lista.length; i += n) {
+      const ms = lista.slice(i, i + n);
+      const { w: L, h: A } = ms[0];
+      const rz = ms[0].ranuras;
+      const H = ms.length * A + (ms.length - 1) * D;
+      const oy = (k) => k * (A + D);
+      const bolsillos = [], lineas = [];
+      if (rz) {
+        for (const xc of rz.centros) {
+          const x0 = xc - rz.ancho / 2;
+          // la primera pieza va con las ranuras arriba: salen por el canto de arriba del grupo
+          bolsillos.push(bolsilloAbierto(x0, rz.ancho, rz.fondo, r, esquina, e));
+          for (let k = 0; k + 1 < ms.length; k++) {
+            if (k % 2 === 1) {
+              // pieza k girada (ranuras abajo) frente a la k+1 (ranuras arriba): un solo cajeado
+              const y0 = oy(k) + A - rz.fondo;
+              bolsillos.push(bolsilloDoble(x0, rz.ancho, 2 * rz.fondo + D, r, esquina).map(([x, y]) => [x, y0 + y]));
+            }
+          }
+          // si la última va girada, sus ranuras salen por el canto de abajo del grupo
+          if (ms.length % 2 === 0) bolsillos.push(bolsilloAbierto(x0, rz.ancho, rz.fondo, r, esquina, e).map(([x, y]) => [x, H - y]));
+        }
+      }
+      for (let k = 0; k + 1 < ms.length; k++) {
+        const y = oy(k) + A + D / 2;
+        lineas.push([[0, y], [L, y]]);
+      }
+      bloques.push({
+        nombre: ms.map((m) => m.nombre).join('+'), w: L, h: H,
+        perfil: rect(L, H), bolsillos, lineas,
+        miembros: ms.map((m, k) => ({ nombre: m.nombre, y: oy(k), h: A, girada: k % 2 === 1 })),
+      });
+    }
+  }
+  return bloques;
 }
 
 /** Avisos y errores de la configuración: [{ tipo: 'error'|'aviso', texto }]. */
