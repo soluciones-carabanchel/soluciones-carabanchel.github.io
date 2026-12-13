@@ -41,7 +41,7 @@ export function construirDibujo(plancha, colocadas, opciones = {}) {
     if (p.centros) {
       // holguras de la pieza de prueba, grabadas bajo cada ranura
       for (const c of p.centros) {
-        const t = '+' + String(c.holgura).replace('.', ',');
+        const t = String(c.holgura).replace('.', ',');
         for (const tr2 of textoATrazos(t, c.x, p.fondo + 10, 4)) entidades.push({ capa: 'grabado', pts: tr2.map(tr), cerrada: false });
       }
     } else if (opciones.grabarNombres) {

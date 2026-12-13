@@ -64,7 +64,7 @@ export const repartir = (L, n) => Array.from({ length: n }, (_, i) => (L * (i + 
  */
 export function piezasCruz(cfg) {
   const { largoX, largoY, alto: A, nX, nY, grosor: t, holgura: h, fresa: D, esquina } = cfg;
-  const r = D / 2, w = t + h, d = A / 2;
+  const r = D / 2, w = t + 2 * h, d = A / 2; // holgura a cada lado de la ranura
   const piezas = [];
   const posX = repartir(largoX, nY); // dónde cruzan las tiras Y sobre cada tira X
   const posY = repartir(largoY, nX);
@@ -77,7 +77,9 @@ export function piezasCruz(cfg) {
   return piezas;
 }
 
-export const HOLGURAS_PRUEBA = [0, 0.1, 0.2, 0.3, 0.4];
+// Holguras a cada lado (como en las apps de láser). 0,25 es la habitual en el FabLab.
+export const HOLGURA_INICIAL = 0.25;
+export const HOLGURAS_PRUEBA = [0.15, 0.2, 0.25, 0.3, 0.35];
 
 /**
  * Pieza de prueba: un peine con una ranura por holgura (mismo grosor medido y fresa)
@@ -87,15 +89,15 @@ export function piezasPrueba({ grosor: t, fresa: D, esquina }) {
   const r = D / 2;
   const fondo = 25;
   const hueco = Math.max(12, 2 * D); // material entre ranuras
-  const paso = t + 0.4 + hueco;
+  const paso = t + 2 * Math.max(...HOLGURAS_PRUEBA) + hueco;
   const L = hueco + paso * HOLGURAS_PRUEBA.length;
   const A = fondo + 25;
   const pts = [[0, 0]];
   const centros = [];
   HOLGURAS_PRUEBA.forEach((hh, i) => {
     const x0 = hueco + i * paso;
-    centros.push({ x: x0 + (t + hh) / 2, holgura: hh });
-    pts.push(...ranura(x0, t + hh, fondo, r, esquina));
+    centros.push({ x: x0 + (t + 2 * hh) / 2, holgura: hh });
+    pts.push(...ranura(x0, t + 2 * hh, fondo, r, esquina));
   });
   pts.push([L, 0], [L, A], [0, A]);
   return [
@@ -108,7 +110,7 @@ export function piezasPrueba({ grosor: t, fresa: D, esquina }) {
 export function validar(cfg) {
   const { largoX, largoY, alto: A, nX, nY, grosor: t, holgura: h, fresa: D, esquina } = cfg;
   const m = [];
-  const w = t + h;
+  const w = t + 2 * h;
   const fmt = (x) => String(Math.round(x * 100) / 100).replace('.', ',');
   if (!(t > 0) || !(D > 0) || !(A > 0) || !(largoX > 0) || !(largoY > 0)) {
     m.push({ tipo: 'error', texto: 'Faltan medidas.' });

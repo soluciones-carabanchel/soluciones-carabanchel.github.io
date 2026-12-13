@@ -176,7 +176,7 @@ function pintar() {
 }
 
 function resumen(cfg, piezas, plancha) {
-  const w = cfg.grosor + cfg.holgura;
+  const w = cfg.grosor + 2 * cfg.holgura;
   const datos = [
     ['Ranura', `${fmt(w)}×${fmt(cfg.alto / 2)}`],
     ['Piezas', String(piezas.length || '—')],
@@ -194,12 +194,12 @@ function tabla(cfg, piezas) {
   ];
   $('tabla').innerHTML = `<thead><tr><th>Pieza</th><th class="num">Medida (mm)</th><th class="num">Ranuras</th><th>Se monta con las ranuras</th><th class="num">Uds.</th></tr></thead><tbody>` +
     filas.map(([n, L, r, u, s]) => `<tr><td>${n}</td><td class="num">${fmt(L)} × ${fmt(cfg.alto)}</td><td class="num">${r}</td><td>${s}</td><td class="num">${u}</td></tr>`).join('') +
-    `</tbody><tfoot><tr><td colspan="5" style="color:var(--suave);font-size:13px;padding-top:10px">Ranuras de ${fmt(cfg.grosor + cfg.holgura)} mm de ancho (grosor ${fmt(cfg.grosor)} + holgura ${fmt(cfg.holgura)}) y ${fmt(cfg.alto / 2)} mm de fondo, con fresa de ${fmt(cfg.fresa)} mm. Prueba de ajuste: holguras de ${HOLGURAS_PRUEBA.map(fmt).join(', ')} mm.</td></tr></tfoot>`;
+    `</tbody><tfoot><tr><td colspan="5" style="color:var(--suave);font-size:13px;padding-top:10px">Ranuras de ${fmt(cfg.grosor + 2 * cfg.holgura)} mm de ancho (grosor ${fmt(cfg.grosor)} + ${fmt(cfg.holgura)} de holgura a cada lado) y ${fmt(cfg.alto / 2)} mm de fondo, con fresa de ${fmt(cfg.fresa)} mm. Prueba de ajuste: holguras de ${HOLGURAS_PRUEBA.map(fmt).join(', ')} mm a cada lado.</td></tr></tfoot>`;
 }
 
 /** Esquina de una ranura muy ampliada, con la fresa dibujada donde vacía. */
 function detalle(cfg) {
-  const r = cfg.fresa / 2, w = cfg.grosor + cfg.holgura;
+  const r = cfg.fresa / 2, w = cfg.grosor + 2 * cfg.holgura;
   if (!(r > 0) || !(w > 0)) { $('detalle').innerHTML = ''; return; }
   const vb = Math.max(6, r * 2.4);
   const k = Math.SQRT2 * r;
