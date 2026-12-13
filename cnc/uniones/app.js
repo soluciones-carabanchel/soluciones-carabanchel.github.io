@@ -2,7 +2,9 @@
 import { MATERIALES, FRESADORAS, materialesCNC, formatosPara, euros, notaGrosor } from '../../comun/materiales.js';
 import { prepararUnidades } from '../../comun/unidades.js';
 import { colocar } from '../../cajas/nesting.js';
-import { piezasCruz, piezasPrueba, validar, HOLGURAS_PRUEBA } from './geometria.js';
+import { piezasCruz, piezasPrueba, validar, ensamblarCruz, HOLGURAS_PRUEBA } from './geometria.js';
+import { prepararVentana } from '../../comun/ventana.js';
+import { aspectoDe } from '../../comun/materiales.js';
 import { CAPAS, construirDibujo, corteFinal, aSVG, aDXF } from './exportar.js';
 
 const $ = (id) => document.getElementById(id);
@@ -51,10 +53,11 @@ function leer() {
   return {
     largoX: n('largoX'), largoY: n('largoY'), alto: n('alto'), nX: ent('nX'), nY: ent('nY'),
     grosor: n('grosor'), holgura: n('holgura') || 0, fresa: n('fresa'),
-    esquina: f.elements.esquina.value,
+    esquina: f.elements.esquina.value === 'tbone' && f.elements.hacia.value === 'lados' ? 'tboneLado' : f.elements.esquina.value,
     material: MATERIALES.find((m) => m.id === f.elements.material.value) ?? null,
     maquina: FRESADORAS[f.elements.maquina.value] ?? FRESADORAS.teccam,
     margen: Math.max(0, n('margen') || 0),
+    veta: f.elements.veta.value,
     final: f.elements.final.checked, grabar: f.elements.grabar.checked,
   };
 }
@@ -91,14 +94,17 @@ function calcular() {
   $('notaEsquina').textContent = {
     dog: 'Vacía en diagonal: la esquina queda viva y la otra pieza entra hasta el fondo. Se ve poco desde fuera.',
     tbone: 'Vacía hacia el fondo de la ranura: no asoma por los lados. Mejor cuando la unión queda a la vista.',
+    tboneLado: 'Vacía hacia los lados, a lo largo del fondo: la ranura no se alarga. Se ve en la cara de la pieza.',
     nada: `La fresa deja las esquinas redondas (radio ${fmt(cfg.fresa / 2)} mm): la otra pieza no entra hasta el fondo.`,
   }[cfg.esquina];
+  $('campoHacia').hidden = f.elements.esquina.value !== 'tbone';
 
   const sep = cfg.fresa + 4; // la fresa tiene que pasar entre dos piezas sin tocarlas
   const hayError = mensajes.some((m) => m.tipo === 'error');
   let dibujo = null, plancha = null, piezas = [];
   if (!hayError) {
-    piezas = piezasCruz(cfg);
+    const giro = { auto: undefined, largo: 'no', ancho: 'si' }[cfg.veta];
+    piezas = piezasCruz(cfg).map((p) => ({ ...p, giro }));
     const r = elegirPlancha(cfg, piezas, sep);
     plancha = r.plancha;
     if (!plancha || !r.res) {
@@ -131,7 +137,8 @@ function calcular() {
   if (!hayError && !mensajes.length) mensajes.push({ tipo: 'ok', texto: 'Antes de cortar, corta la prueba de ajuste con el mismo tablero y la misma fresa.' });
   $('mensajes').innerHTML = mensajes.map((m) => `<li class="${m.tipo}">${m.texto}</li>`).join('');
 
-  ultimo = { cfg, dibujo, prueba, piezas, plancha };
+  ultimo = { cfg, dibujo, prueba, piezas, plancha, error: hayError };
+  if (visor) mostrar3D({ encuadrar: false });
   pintar();
   resumen(cfg, piezas, plancha);
   tabla(cfg, piezas);
@@ -150,6 +157,16 @@ function pintar() {
   svg.setAttribute('viewBox', `${-m} ${-m} ${d.ancho + 2 * m} ${d.alto + 2 * m}`);
   const camino = (e) => e.pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join('') + (e.cerrada ? 'Z' : '');
   let s = `<rect x="0" y="0" width="${d.ancho}" height="${d.alto}" fill="${d.esPrueba ? '#fff' : '#f3eee2'}" stroke="#999" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+  if (!d.esPrueba && ultimo.cfg.veta !== 'auto') {
+    // vetas de la plancha: a lo largo (horizontal) o a lo ancho (vertical) según la elección
+    const vert = ultimo.cfg.veta === 'ancho';
+    const n = Math.round((vert ? d.ancho : d.alto) / 25);
+    for (let i = 1; i < n; i++) {
+      const k = (i * (vert ? d.ancho : d.alto)) / n, ond = 6 * Math.sin(i * 1.7);
+      s += vert ? `<path d="M${k},0 Q${k + ond},${d.alto / 2} ${k},${d.alto}" fill="none" stroke="#e2d6bb" stroke-width="1" vector-effect="non-scaling-stroke"/>`
+        : `<path d="M0,${k} Q${d.ancho / 2},${k + ond} ${d.ancho},${k}" fill="none" stroke="#e2d6bb" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    }
+  }
   if (d.retal) {
     const fin = d.entidades.find((e) => e.capa === 'final');
     const [[x1, y1]] = fin.pts;
@@ -207,9 +224,10 @@ function detalle(cfg) {
   const y0 = fondo - 3 * vb;
   const tramo = cfg.esquina === 'dog' ? `L0,${fondo - k} A${r},${r} 0 0 0 ${k},${fondo}`
     : cfg.esquina === 'tbone' ? `L0,${fondo} A${r},${r} 0 0 0 ${2 * r},${fondo}`
+    : cfg.esquina === 'tboneLado' ? `L0,${fondo - 2 * r} A${r},${r} 0 0 0 0,${fondo}`
     : `L0,${fondo - r} A${r},${r} 0 0 0 ${r},${fondo}`;
   const centro = cfg.esquina === 'dog' ? [r / Math.SQRT2, fondo - r / Math.SQRT2]
-    : cfg.esquina === 'tbone' ? [r, fondo] : [r, fondo - r];
+    : cfg.esquina === 'tbone' ? [r, fondo] : cfg.esquina === 'tboneLado' ? [0, fondo - r] : [r, fondo - r];
   const x0 = -vb * 0.6;
   let s = `<rect x="${x0}" y="${-vb}" width="${4 * vb}" height="${2 * vb}" fill="#fff"/>`;
   s += `<path d="M${x0 - 1},${y0} L0,${y0} ${tramo} L${3 * vb},${fondo} L${3 * vb},${3 * vb} L${x0 - 1},${3 * vb} Z" fill="#ead9b0" stroke="#00c000" stroke-width="${vb / 30}"/>`;
@@ -247,6 +265,60 @@ $('bajarDXF').addEventListener('click', () => {
 $('bajarSVG').addEventListener('click', () => {
   const d = vista === 'prueba' ? ultimo.prueba : ultimo.dibujo;
   if (d) descargar(aSVG(d, 'Uniones para CNC · Soluciones Carabanchel'), 'image/svg+xml', nombreArchivo('svg'));
+});
+
+// --- Vista 3D (three.js solo se descarga si alguien la abre) ------------------------
+
+let visor = null, cargando = null;
+function mostrar3D(op) {
+  if (!visor || !ultimo) return;
+  const c = ultimo.cfg;
+  visor.mostrar(ultimo.error ? [] : ensamblarCruz(c).map((p) => ({ ...p, acabado: aspectoDe(c.material) })), op);
+  visor.despiece($('despiece').value);
+}
+function abrir3D() {
+  if (cargando) return cargando;
+  const contenedor = $('vista3d');
+  cargando = (async () => {
+    $('abrir3d').remove();
+    try {
+      const { crearVisor } = await import('../../comun/visor3d.js');
+      visor = crearVisor(contenedor, { fondo: '#f2f2ee' });
+    } catch (e) {
+      contenedor.innerHTML = '<p class="visor3d-aviso">No se ha podido cargar la vista 3D.</p>';
+      console.error(e);
+      return;
+    }
+    mostrar3D({ encuadrar: true });
+  })();
+  return cargando;
+}
+const ICONO_AMPLIAR = '<svg class="icono-ventana" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13L13 3M8.5 3H13V7.5M3 8.5V13H7.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+const ICONO_REDUCIR = '<svg class="icono-ventana" viewBox="0 0 16 16" aria-hidden="true"><path d="M14 2L9.5 6.5M9.5 2.5V6.5H13.5M2 14L6.5 9.5M2.5 9.5H6.5V13.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+async function ampliar3D(amplia) {
+  if (amplia && $('ventana3d').classList.contains('minima')) ventana.minimizar(false);
+  ventana.ampliar(amplia);
+  $('ampliar3d').setAttribute('aria-expanded', String(amplia));
+  $('ampliar3d').innerHTML = amplia ? `${ICONO_REDUCIR} Reducir` : `${ICONO_AMPLIAR} Ampliar`;
+  if (amplia) await abrir3D();
+  else if (Number($('despiece').value) > 0) { $('despiece').value = 0; visor?.despiece(0); }
+  requestAnimationFrame(() => visor?.encuadrar());
+}
+const ventana = prepararVentana($('ventana3d'), {
+  alMinimizar: (minima) => {
+    $('minimizar3d').setAttribute('aria-expanded', String(!minima));
+    $('minimizar3d').textContent = minima ? '+' : '–';
+    $('minimizar3d').setAttribute('aria-label', minima ? 'Mostrar la vista 3D' : 'Minimizar la vista 3D');
+    if (minima && $('ventana3d').classList.contains('amplia')) ampliar3D(false);
+  },
+});
+$('minimizar3d').addEventListener('click', () => ventana.minimizar(!$('ventana3d').classList.contains('minima')));
+$('abrir3d').addEventListener('click', abrir3D);
+$('ampliar3d').addEventListener('click', () => ampliar3D(!$('ventana3d').classList.contains('amplia')));
+$('despiece').addEventListener('input', (e) => visor?.despiece(e.target.value));
+$('encuadrar').addEventListener('click', () => visor?.encuadrar());
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && $('ventana3d').classList.contains('amplia')) ampliar3D(false);
 });
 
 // --- Eventos -------------------------------------------------------------------------

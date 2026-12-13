@@ -16,6 +16,7 @@
 .esquinas label { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 12px; cursor: pointer; }
 .esquinas label + label { border-left: var(--raya); }
 .esquinas svg { width: 40px; height: 34px; }
+.esquinas.hacia { grid-template-columns: 1fr 1fr; border-top: 0; }
 
 .pestana-vista { border: 0; background: none; padding: 0 2px; font: inherit; text-transform: inherit; cursor: pointer; color: var(--suave); }
 .pestana-vista[aria-pressed="true"] { color: var(--tinta); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }

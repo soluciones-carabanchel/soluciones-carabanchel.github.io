@@ -8,7 +8,8 @@ const PASO_ARCO = (8 * Math.PI) / 180; // un vértice cada 8° como mucho
 
 export const ESQUINAS = {
   dog: 'Dog-bone',
-  tbone: 'T-bone',
+  tbone: 'T-bone hacia el fondo',
+  tboneLado: 'T-bone hacia los lados',
   nada: 'Redondas',
 };
 
@@ -36,6 +37,10 @@ export function ranura(x0, w, d, r, esquina) {
     // La fresa entra en diagonal hasta tocar la esquina: el centro, a r de la esquina en la bisectriz.
     const k = r / S2;
     return [[x0, 0], ...arco(x0 + k, d - k, r, g(225), g(45)), ...arco(x1 - k, d - k, r, g(135), g(-45)), [x1, 0]];
+  }
+  if (esquina === 'tboneLado') {
+    // La fresa sigue la pared: vacía hacia los lados de la ranura, a lo largo del fondo.
+    return [[x0, 0], ...arco(x0, d - r, r, g(270), g(90)), ...arco(x1, d - r, r, g(90), g(-90)), [x1, 0]];
   }
   if (esquina === 'tbone') {
     // La fresa sigue hacia el fondo: el centro, en la línea del fondo a r de cada pared.
@@ -79,7 +84,7 @@ export function piezasCruz(cfg) {
 
 // Holguras a cada lado (como en las apps de láser). 0,25 es la habitual en el FabLab.
 export const HOLGURA_INICIAL = 0.25;
-export const HOLGURAS_PRUEBA = [0.15, 0.2, 0.25, 0.3, 0.35];
+export const HOLGURAS_PRUEBA = [0, 0.15, 0.25, 0.35, 0.5];
 
 /**
  * Pieza de prueba: un peine con una ranura por holgura (mismo grosor medido y fresa)
@@ -106,6 +111,27 @@ export function piezasPrueba({ grosor: t, fresa: D, esquina }) {
   ];
 }
 
+/**
+ * La rejilla montada, para el visor 3D (comun/visor3d.js): Z arriba, mm.
+ * Las tiras X van de pie a lo largo de X con las ranuras arriba; las Y, a lo largo de Y
+ * con las ranuras abajo. Al separar (despiece), las X suben.
+ */
+export function ensamblarCruz(cfg) {
+  const { largoX, largoY, alto: A, nX, nY, grosor: t } = cfg;
+  const piezas = piezasCruz(cfg);
+  const posY = repartir(largoY, nX); // dónde va cada tira X, a lo largo de Y
+  const posX = repartir(largoX, nY); // dónde va cada tira Y, a lo largo de X
+  return piezas.map((p) => {
+    const i = Number(p.nombre.slice(1)) - 1;
+    if (p.nombre[0] === 'X') {
+      // y de la pieza hacia abajo (−Z) desde arriba; el grosor crece hacia +Y
+      return { ...p, grosor: t, colocacion: { origen: [0, posY[i] - t / 2, A], u: [1, 0, 0], v: [0, 0, -1] }, despiece: [0, 0, 1] };
+    }
+    // y de la pieza hacia arriba desde el suelo (ranuras abajo); el grosor crece hacia +X
+    return { ...p, grosor: t, colocacion: { origen: [posX[i] - t / 2, 0, 0], u: [0, 1, 0], v: [0, 0, 1] }, despiece: [0, 0, 0] };
+  });
+}
+
 /** Avisos y errores de la configuración: [{ tipo: 'error'|'aviso', texto }]. */
 export function validar(cfg) {
   const { largoX, largoY, alto: A, nX, nY, grosor: t, holgura: h, fresa: D, esquina } = cfg;
@@ -121,8 +147,9 @@ export function validar(cfg) {
   if (esquina === 'nada') m.push({ tipo: 'aviso', texto: `Sin vaciar las esquinas la otra pieza no entra hasta el fondo: quedará a ${fmt(D / 2)} mm.` });
   if (h < 0) m.push({ tipo: 'aviso', texto: 'Holgura negativa: las piezas entrarán a presión o no entrarán.' });
   // Hueco entre ranuras de una misma tira: debe quedar material
-  const sepX = largoX / (nY + 1) - w - (esquina === 'tbone' ? 0 : D);
-  const sepY = largoY / (nX + 1) - w - (esquina === 'tbone' ? 0 : D);
+  const extra = esquina === 'tbone' ? 0 : D;
+  const sepX = largoX / (nY + 1) - w - extra;
+  const sepY = largoY / (nX + 1) - w - extra;
   if (Math.min(sepX, sepY) < 2 * t) m.push({ tipo: 'aviso', texto: 'Las ranuras quedan muy juntas: entre ellas queda poco material y puede romperse.' });
   if (D > A / 4) m.push({ tipo: 'aviso', texto: 'La fresa es grande para piezas tan estrechas.' });
   return m;
