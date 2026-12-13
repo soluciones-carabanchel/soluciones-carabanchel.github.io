@@ -361,7 +361,7 @@ export function crearVisor(contenedor, opciones = {}) {
     renderer.domElement.remove();
   }
 
-  return { mostrar, mostrarMalla, despiece, encuadrar, destruir, renderer, escena, camara };
+  return { mostrar, mostrarMalla, despiece, encuadrar, destruir, renderer, escena, camara, controles };
 }
 
 function visorVacio() {
