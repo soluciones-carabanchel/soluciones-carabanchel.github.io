@@ -12,6 +12,7 @@ const f = $('f');
 const fmt = (x) => (Math.round(x * 100) / 100).toLocaleString('es-ES');
 const MATERIAL_INICIAL = 'chopo15';
 let vista = 'plancha';
+let hoja = 0; // qué plancha se ve cuando hacen falta varias
 let ultimo = null; // { dibujo, prueba, nombre }
 // Giros que la persona ha fijado pulsando piezas en el plano: { nombre: 'si' | 'no' }.
 // El resto de piezas se recolocan solas para ocupar lo menos posible.
@@ -101,12 +102,17 @@ function elegirPlancha(cfg, piezas, sep) {
     const plancha = formatos[+elegido];
     return { plancha, res: colocar(piezas, plancha.ancho, plancha.alto, cfg.margen, sep) };
   }
-  const porPrecio = [...formatos].sort((a, b) => a.precio - b.precio);
-  for (const plancha of porPrecio) {
+  // Automático: lo que menos cuesta en total, aunque sean varias planchas;
+  // a igual coste, menos planchas.
+  let mejor = null;
+  for (const plancha of formatos) {
     const res = colocar(piezas, plancha.ancho, plancha.alto, cfg.margen, sep);
-    if (res.cabe) return { plancha, res };
+    if (res.noCaben.length) continue;
+    const coste = plancha.precio * res.planchas.length;
+    if (!mejor || coste < mejor.coste || (coste === mejor.coste && res.planchas.length < mejor.res.planchas.length)) mejor = { plancha, res, coste };
   }
-  const plancha = porPrecio.at(-1);
+  if (mejor) return mejor;
+  const plancha = [...formatos].sort((a, b) => b.ancho * b.alto - a.ancho * a.alto)[0];
   return { plancha, res: colocar(piezas, plancha.ancho, plancha.alto, cfg.margen, sep) };
 }
 
@@ -132,7 +138,7 @@ function calcular() {
   if (cfg.grupo > 1 && sep >= cfg.fresa + 1 && sep < 1.5 * cfg.fresa + 2) mensajes.push({ tipo: 'aviso', texto: `El corte en línea sale ${fmt(cfg.fresa)} mm por cada lado del grupo: con ${fmt(sep)} mm de separación puede tocar la pieza de al lado. Pon al menos ${fmt(1.5 * cfg.fresa + 2)} mm.` });
   if (sep < cfg.fresa + 1) mensajes.push({ tipo: 'aviso', texto: `Separación de ${fmt(sep)} mm: con fresa de ${fmt(cfg.fresa)} mm la herramienta toca la pieza de al lado. Pon al menos ${fmt(cfg.fresa + 2)} mm.` });
   const hayError = mensajes.some((m) => m.tipo === 'error');
-  let dibujo = null, plancha = null, piezas = [];
+  let dibujos = [], plancha = null, piezas = [];
   if (!hayError) {
     piezas = piezasCruz(cfg);
     const bloques = bloquesCNC(piezas, cfg).map((b) => ({ ...b, giro: girosFijados[b.nombre] }));
@@ -144,18 +150,22 @@ function calcular() {
     }
     if (!plancha || !r.res) {
       mensajes.push({ tipo: 'error', texto: 'Este material no se vende en un formato que entre en la fresadora.' });
+    } else if (r.res.noCaben.some((p) => p.nombre in girosFijados)) {
+      // un giro fijado que ya no cabe (p. ej. al alargar la pieza): se suelta y se vuelve a colocar
+      for (const p of r.res.noCaben) delete girosFijados[p.nombre];
+      ultimaClave = '';
+      return calcular();
     } else if (r.res.noCaben.length) {
       mensajes.push({ tipo: 'error', texto: `No caben en la plancha: ${r.res.noCaben.map((p) => p.nombre).join(', ')}. Usa una plancha mayor o piezas más cortas.` });
     } else {
-      const pl = r.res.planchas[0];
-      if (r.res.planchas.length > 1) {
-        mensajes.push({ tipo: 'aviso', texto: `No caben todas en una plancha: harían falta ${r.res.planchas.length}. De momento solo se dibuja la primera; elige una plancha mayor.` });
-      }
-      const colocadas = pl?.colocadas ?? [];
-      const previo = construirDibujo(plancha, colocadas);
-      const fin = cfg.final ? corteFinal(plancha, previo.cajas, cfg.fresa) : null;
-      dibujo = construirDibujo(plancha, colocadas, { grabarNombres: cfg.grabar, final: fin });
-      dibujo.retal = fin?.retal ?? null;
+      dibujos = r.res.planchas.map((pl) => {
+        const previo = construirDibujo(plancha, pl.colocadas);
+        const fin = cfg.final ? corteFinal(plancha, previo.cajas, cfg.fresa) : null;
+        const d = construirDibujo(plancha, pl.colocadas, { grabarNombres: cfg.grabar, final: fin });
+        d.retal = fin?.retal ?? null;
+        return d;
+      });
+      if (dibujos.length > 1) mensajes.push({ tipo: 'aviso', texto: `Hacen falta ${dibujos.length} planchas de ${plancha.ancho} × ${plancha.alto} mm. Cada una tiene su pestaña y su DXF.` });
     }
   }
 
@@ -172,10 +182,12 @@ function calcular() {
   if (!hayError && !mensajes.length) mensajes.push({ tipo: 'ok', texto: 'Pulsa una pieza para girarla 90°: las demás se recolocan. Antes de cortar, corta la prueba de ajuste.' });
   $('mensajes').innerHTML = mensajes.map((m) => `<li class="${m.tipo}">${m.texto}</li>`).join('');
 
-  ultimo = { cfg, dibujo, prueba, piezas, plancha, error: hayError };
+  hoja = Math.min(hoja, Math.max(0, dibujos.length - 1));
+  ultimo = { cfg, dibujos, prueba, piezas, plancha, error: hayError };
+  pestanas();
   if (visor) mostrar3D({ encuadrar: false });
   pintar();
-  resumen(cfg, piezas, plancha);
+  resumen(cfg, piezas, plancha, dibujos.length);
   tabla(cfg, piezas);
   detalle(cfg);
 }
@@ -183,10 +195,11 @@ function calcular() {
 // --- Dibujo en pantalla ----------------------------------------------------------
 
 function pintar() {
-  const d = vista === 'prueba' ? ultimo?.prueba : ultimo?.dibujo;
+  const d = dibujoVisto();
   const svg = $('plano');
   $('bajarDXF').disabled = $('bajarSVG').disabled = !d;
-  $('bajarDXF').textContent = vista === 'prueba' ? '↓ DXF de la prueba' : '↓ DXF para Cut2D';
+  const n = ultimo?.dibujos.length ?? 0;
+  $('bajarDXF').textContent = vista === 'prueba' ? '↓ DXF de la prueba' : n > 1 ? `↓ DXF plancha ${hoja + 1}/${n}` : '↓ DXF para Cut2D';
   if (!d) { svg.innerHTML = ''; $('leyenda').innerHTML = ''; return; }
   const m = Math.max(d.ancho, d.alto) * 0.01;
   svg.setAttribute('viewBox', `${-m} ${-m} ${d.ancho + 2 * m} ${d.alto + 2 * m}`);
@@ -222,14 +235,29 @@ function pintar() {
   $('leyenda').innerHTML = usadas.map((k) => `<span><i style="background:${CAPAS[k].color}"></i>${CAPAS[k].dxf}</span>`).join('');
 }
 
-function resumen(cfg, piezas, plancha) {
+/** Pestañas de la zona del plano: una por plancha y la prueba de ajuste. */
+function pestanas() {
+  const n = ultimo.dibujos.length;
+  const botones = (n > 1 ? ultimo.dibujos.map((_, i) => ['plancha', i, `Plancha ${i + 1}`]) : [['plancha', 0, 'Plancha']]);
+  botones.push(['prueba', 0, 'Prueba de ajuste']);
+  $('pestanas').innerHTML = botones.map(([v, i, t]) =>
+    `<button type="button" class="pestana-vista" data-vista="${v}" data-hoja="${i}" aria-pressed="${vista === v && (v === 'prueba' || hoja === i)}">${t}</button>`).join(' ');
+}
+
+const dibujoVisto = () => (vista === 'prueba' ? ultimo?.prueba : ultimo?.dibujos[hoja]);
+const buscarCaja = (nombre) => {
+  for (const d of ultimo?.dibujos ?? []) { const c = d.cajas.find((x) => x.nombre === nombre); if (c) return c; }
+  return null;
+};
+
+function resumen(cfg, piezas, plancha, n = 1) {
   const w = cfg.grosor + 2 * cfg.holgura;
   const datos = [
     ['Ranura', `${fmt(w)}×${fmt(cfg.alto / 2)}`],
     ['Piezas', String(piezas.length || '—')],
-    ['Plancha', plancha ? `${plancha.ancho}×${plancha.alto}` : '—'],
+    ['Plancha', plancha ? `${n > 1 ? `${n} × ` : ''}${plancha.ancho}×${plancha.alto}` : '—'],
   ];
-  if (plancha?.precio != null) datos.push(['Coste', euros(plancha.precio)]);
+  if (plancha?.precio != null && n) datos.push(['Coste', euros(plancha.precio * n)]);
   $('resumen').innerHTML = datos.map(([a, b]) => `<div class="dato"><span>${a}</span><b>${b}</b></div>`).join('');
 }
 
@@ -275,7 +303,8 @@ function detalle(cfg) {
 function nombreArchivo(ext) {
   const c = ultimo.cfg;
   if (vista === 'prueba') return `prueba-ajuste-${fmt(c.grosor)}mm-fresa${fmt(c.fresa)}.${ext}`.replace(/,/g, '_');
-  return `uniones-cruz-${c.largoX}x${c.largoY}x${c.alto}-${c.nX}x${c.nY}.${ext}`;
+  const n = ultimo.dibujos.length;
+  return `uniones-cruz-${c.largoX}x${c.largoY}x${c.alto}-${c.nX}x${c.nY}${n > 1 ? `-plancha${hoja + 1}de${n}` : ''}.${ext}`;
 }
 
 function descargar(contenido, tipo, nombre) {
@@ -289,11 +318,11 @@ function descargar(contenido, tipo, nombre) {
 }
 
 $('bajarDXF').addEventListener('click', () => {
-  const d = vista === 'prueba' ? ultimo.prueba : ultimo.dibujo;
+  const d = dibujoVisto();
   if (d) descargar(aDXF(d), 'application/dxf', nombreArchivo('dxf'));
 });
 $('bajarSVG').addEventListener('click', () => {
-  const d = vista === 'prueba' ? ultimo.prueba : ultimo.dibujo;
+  const d = dibujoVisto();
   if (d) descargar(aSVG(d, 'Uniones para CNC · Soluciones Carabanchel'), 'image/svg+xml', nombreArchivo('svg'));
 });
 
@@ -353,22 +382,23 @@ document.addEventListener('keydown', (e) => {
 
 // --- Eventos -------------------------------------------------------------------------
 
-for (const b of document.querySelectorAll('.pestana-vista')) {
-  b.addEventListener('click', () => {
-    vista = b.dataset.vista;
-    for (const o of document.querySelectorAll('.pestana-vista')) o.setAttribute('aria-pressed', String(o === b));
-    pintar();
-  });
-}
+$('pestanas').addEventListener('click', (e) => {
+  const b = e.target.closest('.pestana-vista');
+  if (!b) return;
+  vista = b.dataset.vista;
+  hoja = +b.dataset.hoja;
+  for (const o of document.querySelectorAll('.pestana-vista')) o.setAttribute('aria-pressed', String(o === b));
+  pintar();
+});
 
 // Nesting en directo: al pulsar una pieza se gira 90° y se queda así; las demás se recolocan.
 $('plano').addEventListener('click', (e) => {
   const nombre = e.target.closest?.('[data-pieza]')?.dataset.pieza;
-  const caja = nombre && ultimo?.dibujo?.cajas.find((c) => c.nombre === nombre);
+  const caja = nombre && buscarCaja(nombre);
   if (!caja) return;
   girosFijados[nombre] = caja.girada ? 'no' : 'si';
   calcular();
-  const ahora = ultimo?.dibujo?.cajas.find((c) => c.nombre === nombre);
+  const ahora = buscarCaja(nombre);
   if (!ahora || ahora.girada === caja.girada) {
     // no cabe girada: se deja como estaba
     delete girosFijados[nombre];
