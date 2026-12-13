@@ -1,6 +1,7 @@
 // Portada: en las fichas, una pieza en gris que gira sola (comun/giro3d.js).
 // - Cajas: una caja montada con la geometría real del generador.
 // - Revisa STL: el jarrón de ejemplo con un agujero, marcado como lo marca la app.
+// - Estanterías: la Estantería MK montada, sin trasera.
 
 import { fichas3D, GRIS } from './comun/giro3d.js';
 
@@ -40,4 +41,9 @@ async function jarronAbierto(visor) {
   return { x: (min[0] + max[0]) / 2, y: (min[1] + max[1]) / 2, z: (min[2] + max[2]) / 2 };
 }
 
-fichas3D([['caja3d', caja], ['stl3d', jarronAbierto]]);
+async function estanteria(visor) {
+  const { estanteriaMK } = await import('./cnc/estanterias/familia-estanterias.js');
+  return estanteriaMK(visor);
+}
+
+fichas3D([['caja3d', caja], ['stl3d', jarronAbierto], ['estanteria3d', estanteria]]);
