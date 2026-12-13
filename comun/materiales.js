@@ -82,6 +82,23 @@ export function materialesLaser() {
     Object.values(MAQUINAS).some((q) => formatosPara(m, q).length));
 }
 
+/**
+ * Tableros para la fresadora tal como se colocan en Cut2D, con el 0,0 abajo a la izquierda:
+ * el lado de 1220 o 1250 en horizontal (X) y el otro en vertical (Y).
+ * El chopo entero para la CNC llega en 1250 × 2500 (según el suministrador; JiM, 2026-12-13):
+ * se ofrece esa medida en lugar de 1220 × 2440, con el mismo precio.
+ */
+export function formatosCNC(material, maquina) {
+  const { ancho: W, alto: H } = maquina.cama;
+  return material.formatos
+    .map((fo) => (material.id.startsWith('chopo') && fo.ancho === 1220 && fo.alto === 2440 ? { ...fo, ancho: 1250, alto: 2500 } : fo))
+    .map((fo) => {
+      const ancho = [fo.ancho, fo.alto].find((l) => l >= 1200 && l <= 1250) ?? Math.max(fo.ancho, fo.alto);
+      return { ...fo, ancho, alto: fo.ancho + fo.alto - ancho };
+    })
+    .filter((fo) => (fo.ancho <= W && fo.alto <= H) || (fo.ancho <= H && fo.alto <= W));
+}
+
 /** Materiales para fresar: maderas y plásticos (sin cartones) que entran en alguna fresadora activa. */
 export function materialesCNC() {
   return MATERIALES.filter((m) => m.tipo !== 'Cartón' &&

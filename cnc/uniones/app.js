@@ -1,11 +1,11 @@
 // Uniones para CNC: interfaz. La geometría está en geometria.js y la exportación en exportar.js.
-import { MATERIALES, FRESADORAS, materialesCNC, euros, notaGrosor } from '../../comun/materiales.js';
+import { MATERIALES, FRESADORAS, materialesCNC, formatosCNC, euros, notaGrosor } from '../../comun/materiales.js';
 import { prepararUnidades } from '../../comun/unidades.js';
 import { colocar } from '../../cajas/nesting.js';
 import { piezasCruz, piezasPrueba, validar, ensamblarCruz, bloquesCNC, HOLGURAS_PRUEBA } from './geometria.js';
 import { prepararVentana } from '../../comun/ventana.js';
 import { aspectoDe } from '../../comun/materiales.js';
-import { CAPAS, construirDibujo, corteFinal, aSVG, aDXF } from './exportar.js';
+import { CAPAS, capasDe, construirDibujo, corteFinal, aSVG, aDXF } from './exportar.js';
 
 const $ = (id) => document.getElementById(id);
 const f = $('f');
@@ -42,14 +42,6 @@ function rellenarMaquinas() {
 function cabeEnCama(ancho, alto, maquina) {
   const { ancho: W, alto: H } = maquina.cama;
   return (ancho <= W && alto <= H) || (ancho <= H && alto <= W);
-}
-function formatosCNC(material, maquina) {
-  return material.formatos
-    .map((fo) => {
-      const ancho = [fo.ancho, fo.alto].find((l) => l >= 1200 && l <= 1250) ?? Math.max(fo.ancho, fo.alto);
-      return { ...fo, ancho, alto: fo.ancho + fo.alto - ancho };
-    })
-    .filter((fo) => cabeEnCama(fo.ancho, fo.alto, maquina));
 }
 
 function rellenarFormatos(material, maquina) {
@@ -214,8 +206,7 @@ function pintar() {
   }).join('');
   cont.style.gap = `${hueco}px`;
   $('soltarGiros').hidden = vista === 'prueba' || !Object.keys(girosFijados).length;
-  const usadas = Object.keys(CAPAS).filter((c) => ds.some((d) => d.entidades.some((e) => e.capa === c)));
-  $('leyenda').innerHTML = usadas.map((c) => `<span><i style="background:${CAPAS[c].color}"></i>${CAPAS[c].dxf}</span>`).join('');
+  $('leyenda').innerHTML = capasDe(ds).map((c) => `<span><i style="background:${c.color}"></i>${c.dxf}</span>`).join('');
 }
 
 function svgPlancha(d, i, w, h) {
