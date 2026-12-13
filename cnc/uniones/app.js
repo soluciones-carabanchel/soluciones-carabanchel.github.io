@@ -12,7 +12,7 @@ const f = $('f');
 const fmt = (x) => (Math.round(x * 100) / 100).toLocaleString('es-ES');
 const MATERIAL_INICIAL = 'chopo15';
 let vista = 'plancha';
-let hoja = 0; // qué plancha se ve cuando hacen falta varias
+let hoja = 0; // plancha que se está descargando cuando hay varias
 let ultimo = null; // { dibujo, prueba, nombre }
 // Giros que la persona ha fijado pulsando piezas en el plano: { nombre: 'si' | 'no' }.
 // El resto de piezas se recolocan solas para ocupar lo menos posible.
@@ -165,7 +165,7 @@ function calcular() {
         d.retal = fin?.retal ?? null;
         return d;
       });
-      if (dibujos.length > 1) mensajes.push({ tipo: 'aviso', texto: `Hacen falta ${dibujos.length} planchas de ${plancha.ancho} × ${plancha.alto} mm. Cada una tiene su pestaña y su DXF.` });
+      if (dibujos.length > 1) mensajes.push({ tipo: 'aviso', texto: `Hacen falta ${dibujos.length} planchas de ${plancha.ancho} × ${plancha.alto} mm: un DXF para cada una.` });
     }
   }
 
@@ -182,9 +182,7 @@ function calcular() {
   if (!hayError && !mensajes.length) mensajes.push({ tipo: 'ok', texto: 'Pulsa una pieza para girarla 90°: las demás se recolocan. Antes de cortar, corta la prueba de ajuste.' });
   $('mensajes').innerHTML = mensajes.map((m) => `<li class="${m.tipo}">${m.texto}</li>`).join('');
 
-  hoja = Math.min(hoja, Math.max(0, dibujos.length - 1));
   ultimo = { cfg, dibujos, prueba, piezas, plancha, error: hayError };
-  pestanas();
   if (visor) mostrar3D({ encuadrar: false });
   pintar();
   resumen(cfg, piezas, plancha, dibujos.length);
@@ -195,19 +193,38 @@ function calcular() {
 // --- Dibujo en pantalla ----------------------------------------------------------
 
 function pintar() {
-  const d = dibujoVisto();
-  const svg = $('plano');
-  $('bajarDXF').disabled = $('bajarSVG').disabled = !d;
-  const n = ultimo?.dibujos.length ?? 0;
-  $('bajarDXF').textContent = vista === 'prueba' ? '↓ DXF de la prueba' : n > 1 ? `↓ DXF plancha ${hoja + 1}/${n}` : '↓ DXF para Cut2D';
-  if (!d) { svg.innerHTML = ''; $('leyenda').innerHTML = ''; return; }
+  const cont = $('plano');
+  const ds = vista === 'prueba' ? (ultimo?.prueba ? [ultimo.prueba] : []) : (ultimo?.dibujos ?? []);
+  const n = ds.length;
+  $('bajarDXF').disabled = $('bajarSVG').disabled = !n;
+  $('bajarDXF').textContent = vista === 'prueba' ? '↓ DXF de la prueba' : n > 1 ? `↓ ${n} DXF para Cut2D` : '↓ DXF para Cut2D';
+  $('bajarSVG').textContent = n > 1 && vista !== 'prueba' ? `↓ ${n} SVG` : '↓ SVG';
+  if (!n) { cont.innerHTML = ''; $('leyenda').innerHTML = ''; return; }
+  // Todas a la misma escala, pegadas a la izquierda; si no caben a lo ancho, siguen debajo.
+  const hueco = 16;
+  const W = Math.max(200, cont.clientWidth);
+  const Hmax = Math.max(320, Math.min(680, window.innerHeight * 0.72));
+  const maxAncho = Math.max(...ds.map((d) => d.ancho)), maxAlto = Math.max(...ds.map((d) => d.alto));
+  const k = Math.min(Hmax / maxAlto, W / maxAncho);
+  cont.innerHTML = ds.map((d, i) => {
+    const cab = vista === 'prueba' ? '' :
+      `<figcaption><span>${n > 1 ? `Plancha ${i + 1}/${n} · ` : ''}${fmt(d.ancho)}×${fmt(d.alto)}</span>` +
+      (n > 1 ? `<span><button type="button" class="cab-boton" data-bajar="dxf" data-hoja="${i}">↓ DXF</button> <button type="button" class="cab-boton" data-bajar="svg" data-hoja="${i}">↓ SVG</button></span>` : '') + '</figcaption>';
+    return `<figure class="plancha-vista" style="width:${Math.floor(d.ancho * k)}px">${cab}${svgPlancha(d, i, d.ancho * k, d.alto * k)}</figure>`;
+  }).join('');
+  cont.style.gap = `${hueco}px`;
+  $('soltarGiros').hidden = vista === 'prueba' || !Object.keys(girosFijados).length;
+  const usadas = Object.keys(CAPAS).filter((c) => ds.some((d) => d.entidades.some((e) => e.capa === c)));
+  $('leyenda').innerHTML = usadas.map((c) => `<span><i style="background:${CAPAS[c].color}"></i>${CAPAS[c].dxf}</span>`).join('');
+}
+
+function svgPlancha(d, i, w, h) {
   const m = Math.max(d.ancho, d.alto) * 0.01;
-  svg.setAttribute('viewBox', `${-m} ${-m} ${d.ancho + 2 * m} ${d.alto + 2 * m}`);
-  const camino = (e) => e.pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join('') + (e.cerrada ? 'Z' : '');
+  const camino = (e) => e.pts.map(([x, y], j) => `${j ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join('') + (e.cerrada ? 'Z' : '');
   let s = `<rect x="0" y="0" width="${d.ancho}" height="${d.alto}" fill="${d.esPrueba ? '#fff' : '#f3eee2'}" stroke="#999" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
   if (d.retal) {
     const { x: rx, y: ry } = d.retal;
-    s += `<rect x="${rx}" y="${ry}" width="${d.retal.ancho}" height="${d.retal.alto}" fill="url(#rayado)"/>`;
+    s += `<rect x="${rx}" y="${ry}" width="${d.retal.ancho}" height="${d.retal.alto}" fill="url(#rayado${i})"/>`;
     const tam = Math.min(d.retal.ancho, d.retal.alto) / 8;
     s += `<text x="${rx + d.retal.ancho / 2}" y="${ry + d.retal.alto / 2}" font-size="${Math.min(tam, 40)}" text-anchor="middle" dominant-baseline="middle" fill="#888" font-family="IBM Plex Mono, monospace">RETAL ${Math.round(d.retal.ancho)} × ${Math.round(d.retal.alto)}</text>`;
   }
@@ -229,22 +246,10 @@ function pintar() {
   const k = Math.max(d.ancho, d.alto) * 0.04;
   s += `<g pointer-events="none" stroke="#ff2e93" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"><path d="M0 ${d.alto}h${k}M0 ${d.alto}v${-k}"/></g>` +
     `<text x="${k * 0.15}" y="${d.alto - k * 0.25}" font-size="${k * 0.32}" fill="#ff2e93" font-family="IBM Plex Mono, monospace" pointer-events="none">0,0</text>`;
-  svg.innerHTML = `<defs><pattern id="rayado" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#f3eee2"/><line x1="0" y1="0" x2="0" y2="12" stroke="#d8d0bd" stroke-width="4"/></pattern></defs>` + s;
-  $('soltarGiros').hidden = d.esPrueba || !Object.keys(girosFijados).length;
-  const usadas = Object.keys(CAPAS).filter((k) => d.entidades.some((e) => e.capa === k));
-  $('leyenda').innerHTML = usadas.map((k) => `<span><i style="background:${CAPAS[k].color}"></i>${CAPAS[k].dxf}</span>`).join('');
+  return `<svg viewBox="${-m} ${-m} ${d.ancho + 2 * m} ${d.alto + 2 * m}" width="${Math.floor(w)}" height="${Math.floor(h)}" aria-label="Plancha ${i + 1}">` +
+    `<defs><pattern id="rayado${i}" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#f3eee2"/><line x1="0" y1="0" x2="0" y2="12" stroke="#d8d0bd" stroke-width="4"/></pattern></defs>${s}</svg>`;
 }
 
-/** Pestañas de la zona del plano: una por plancha y la prueba de ajuste. */
-function pestanas() {
-  const n = ultimo.dibujos.length;
-  const botones = (n > 1 ? ultimo.dibujos.map((_, i) => ['plancha', i, `Plancha ${i + 1}`]) : [['plancha', 0, 'Plancha']]);
-  botones.push(['prueba', 0, 'Prueba de ajuste']);
-  $('pestanas').innerHTML = botones.map(([v, i, t]) =>
-    `<button type="button" class="pestana-vista" data-vista="${v}" data-hoja="${i}" aria-pressed="${vista === v && (v === 'prueba' || hoja === i)}">${t}</button>`).join(' ');
-}
-
-const dibujoVisto = () => (vista === 'prueba' ? ultimo?.prueba : ultimo?.dibujos[hoja]);
 const buscarCaja = (nombre) => {
   for (const d of ultimo?.dibujos ?? []) { const c = d.cajas.find((x) => x.nombre === nombre); if (c) return c; }
   return null;
@@ -317,14 +322,32 @@ function descargar(contenido, tipo, nombre) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-$('bajarDXF').addEventListener('click', () => {
-  const d = dibujoVisto();
-  if (d) descargar(aDXF(d), 'application/dxf', nombreArchivo('dxf'));
+function bajar(tipo, i) {
+  const d = vista === 'prueba' ? ultimo.prueba : ultimo.dibujos[i];
+  if (!d) return;
+  hoja = i;
+  if (tipo === 'dxf') descargar(aDXF(d), 'application/dxf', nombreArchivo('dxf'));
+  else descargar(aSVG(d, 'Uniones para CNC · Soluciones Carabanchel'), 'image/svg+xml', nombreArchivo('svg'));
+}
+/** Desde la barra: la prueba o todas las planchas, una tras otra. */
+async function bajarTodas(tipo) {
+  const n = vista === 'prueba' ? 1 : ultimo.dibujos.length;
+  for (let i = 0; i < n; i++) {
+    bajar(tipo, i);
+    if (i < n - 1) await new Promise((r) => setTimeout(r, 400));
+  }
+}
+$('bajarDXF').addEventListener('click', () => bajarTodas('dxf'));
+$('bajarSVG').addEventListener('click', () => bajarTodas('svg'));
+$('plano').addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-bajar]');
+  if (b) bajar(b.dataset.bajar, +b.dataset.hoja);
 });
-$('bajarSVG').addEventListener('click', () => {
-  const d = dibujoVisto();
-  if (d) descargar(aSVG(d, 'Uniones para CNC · Soluciones Carabanchel'), 'image/svg+xml', nombreArchivo('svg'));
-});
+let anchoAntes = 0;
+new ResizeObserver(() => {
+  const w = $('plano').clientWidth;
+  if (ultimo && Math.abs(w - anchoAntes) > 4) { anchoAntes = w; pintar(); }
+}).observe($('plano'));
 
 // --- Vista 3D (three.js solo se descarga si alguien la abre) ------------------------
 
@@ -382,14 +405,13 @@ document.addEventListener('keydown', (e) => {
 
 // --- Eventos -------------------------------------------------------------------------
 
-$('pestanas').addEventListener('click', (e) => {
-  const b = e.target.closest('.pestana-vista');
-  if (!b) return;
-  vista = b.dataset.vista;
-  hoja = +b.dataset.hoja;
-  for (const o of document.querySelectorAll('.pestana-vista')) o.setAttribute('aria-pressed', String(o === b));
-  pintar();
-});
+for (const b of document.querySelectorAll('.pestana-vista')) {
+  b.addEventListener('click', () => {
+    vista = b.dataset.vista;
+    for (const o of document.querySelectorAll('.pestana-vista')) o.setAttribute('aria-pressed', String(o === b));
+    pintar();
+  });
+}
 
 // Nesting en directo: al pulsar una pieza se gira 90° y se queda así; las demás se recolocan.
 $('plano').addEventListener('click', (e) => {
